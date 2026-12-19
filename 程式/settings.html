@@ -1,0 +1,241 @@
+<!DOCTYPE html>
+<html lang="zh-Hant"><head><meta charset="utf-8">
+<meta name="viewport" content="width=device-width,initial-scale=1">
+<meta name="referrer" content="no-referrer">
+<title>LINE 備份：設定</title>
+<style>
+:root { --paper:#fdfdfb; --paper2:#f5f5f2; --ink:#141414; --mu:#5b5b58; --rule:#dcdcd8; --teal:#11797a; --teal-soft:#d4f0ee; --teal-ink:#173f3e; --red:#b3261e; }
+@media (prefers-color-scheme: dark) { :root { --paper:#121211; --paper2:#1c1c1a; --ink:#ecece9; --mu:#a2a29d; --rule:#31312e; --teal:#45b3b0; --teal-soft:#163130; --teal-ink:#bfe8e5; --red:#f2847b; } }
+* { box-sizing: border-box; }
+html, body { margin: 0; overflow-x: clip; }
+body { background: var(--paper); color: var(--ink); font: 16px/1.55 -apple-system, BlinkMacSystemFont, "PingFang TC", "Microsoft JhengHei", sans-serif; }
+.wrap { max-width: 760px; margin: 0 auto; padding: 24px 20px 96px; }
+header { display: flex; align-items: center; gap: 12px; }
+header h1 { font-size: 31px; letter-spacing: -.02em; margin: 0; }
+.lead { color: var(--mu); margin: 6px 0 8px; }
+nav { display: flex; flex-wrap: wrap; gap: 8px; margin: 16px 0 8px; }
+nav a { color: var(--ink); text-decoration: none; border: 1px solid var(--rule); border-radius: 999px; padding: 6px 14px; font-size: 15px; font-weight: 600; }
+section { margin-top: 40px; }
+h2 { font-size: 23px; margin: 0 0 4px; }
+.desc { color: var(--mu); margin: 0 0 12px; }
+.shelf { border-top: 1px solid var(--ink); }
+.row { display: flex; flex-wrap: wrap; align-items: center; gap: 10px 16px; padding: 14px 0; border-bottom: 1px solid var(--rule); }
+.row > .lbl { flex: 1 1 220px; min-width: 0; }
+.row > .lbl b { display: block; font-weight: 600; }
+.row > .lbl span { display: block; color: var(--mu); font-size: 14px; }
+input[type=text], input[type=password], input[type=email], input[type=number], input[type=time], textarea, select {
+  font: inherit; font-size: 16px; color: var(--ink); background: var(--paper2); border: 1px solid transparent; border-radius: 10px; min-height: 44px; padding: 8px 12px; }
+input:focus, textarea:focus, select:focus { outline: 2px solid var(--teal); outline-offset: 1px; }
+input[type=number] { width: 110px; }
+.grow { flex: 1 1 260px; min-width: 0; }
+textarea { width: 100%; min-height: 88px; resize: vertical; }
+button { font: inherit; font-size: 15px; font-weight: 600; min-height: 44px; padding: 0 16px; border-radius: 10px; cursor: pointer;
+  background: var(--ink); color: var(--paper); border: 1px solid var(--ink); }
+button.line { background: none; color: var(--ink); border-color: var(--rule); }
+button.danger { background: none; color: var(--red); border-color: var(--rule); }
+button:disabled { opacity: .5; cursor: default; }
+a.btnlink { display: inline-flex; align-items: center; min-height: 44px; padding: 0 16px; border-radius: 10px; border: 1px solid var(--rule); color: var(--ink); font-weight: 600; font-size: 15px; text-decoration: none; }
+.pill { font-size: 13px; font-weight: 600; border-radius: 999px; padding: 3px 10px; background: var(--teal-soft); color: var(--teal-ink); white-space: nowrap; }
+.pill.mu { background: var(--paper2); color: var(--mu); }
+.msg { font-size: 14px; flex-basis: 100%; }
+.msg.ok { color: var(--teal); } .msg.err { color: var(--red); }
+.switch { display: inline-flex; align-items: center; gap: 8px; cursor: pointer; min-height: 44px; }
+.switch input { width: 22px; height: 22px; accent-color: var(--teal); }
+.chats { max-height: 460px; overflow: auto; border-bottom: 1px solid var(--rule); }
+.chat { display: flex; align-items: center; gap: 12px; padding: 10px 2px; border-bottom: 1px solid var(--rule); cursor: pointer; min-height: 48px; }
+.chat:last-child { border-bottom: 0; }
+.chat input { width: 22px; height: 22px; accent-color: var(--teal); flex: none; }
+.chat .nm { flex: 1; min-width: 0; overflow-wrap: anywhere; }
+.chat .k { color: var(--mu); font-size: 14px; }
+.tools { display: flex; flex-wrap: wrap; gap: 8px; align-items: center; padding: 12px 0; }
+.tools input[type=search] { font: inherit; font-size: 16px; flex: 1 1 200px; min-height: 44px; border-radius: 10px; border: 0; background: var(--paper2); padding: 0 12px; color: var(--ink); }
+.fchips { display: flex; gap: 6px; flex-wrap: wrap; }
+.fchips button { min-height: 36px; padding: 0 12px; border-radius: 999px; background: none; color: var(--ink); border-color: var(--rule); font-size: 14px; }
+.fchips button.on { background: var(--ink); color: var(--paper); border-color: var(--ink); }
+.bar { position: sticky; bottom: 0; background: var(--paper); border-top: 1px solid var(--rule); padding: 12px 0; display: flex; gap: 12px; align-items: center; flex-wrap: wrap; }
+a { color: var(--teal); }
+.err-page { padding: 64px 20px; text-align: center; }
+</style></head>
+<body><div class="wrap" id="app"><p class="lead">讀取中…</p></div>
+<script>
+'use strict';
+const TOKEN = (location.hash.match(/k=([A-Za-z0-9_-]+)/) || [])[1] || '';
+history.replaceState(null, '', location.pathname);            // 網址列不留通行碼
+const $ = (id) => document.getElementById(id);
+const esc = (s) => String(s ?? '').replace(/[&<>"']/g, (c) => ({ '&': '&amp;', '<': '&lt;', '>': '&gt;', '"': '&quot;', "'": '&#39;' }[c]));
+async function api(path, body) {
+  const r = await fetch(path, body === undefined ? { headers: { 'X-Token': TOKEN } }
+    : { method: 'POST', headers: { 'X-Token': TOKEN, 'Content-Type': 'application/json' }, body: JSON.stringify(body) });
+  const d = await r.json().catch(() => ({ ok: false, error: '連不到設定程式，請重新打開「設定.bat」' }));
+  if (!d.ok) throw new Error(d.error || '失敗');
+  return d.data;
+}
+function say(id, text, ok) { const el = $(id); el.className = 'msg ' + (ok ? 'ok' : 'err'); el.textContent = text; }
+async function act(btn, msgId, fn, okText) {
+  btn.disabled = true; say(msgId, '處理中…', true);
+  try { const r = await fn(); say(msgId, typeof okText === 'function' ? okText(r) : okText, true); return r; }
+  catch (e) { say(msgId, e.message, false); } finally { btn.disabled = false; }
+}
+let S, chosen = new Set(), filter = '全部', q = '';
+
+function render() {
+  const g = S.gemini, t = S.terabox, n = S.ntfy, r = S.rules, sel = S.select;
+  chosen = new Set(sel.chosen);
+  $('app').innerHTML = `
+  <header><h1>設定</h1></header>
+  <p class="lead">這個頁面只有這台電腦打得開。金鑰和登入資料只存在這台電腦，存好之後頁面也看不到完整內容。</p>
+  <nav><a href="#op">操作</a><a href="#ph">手機</a><a href="#chats">備份哪些聊天室</a><a href="#tb">TeraBox</a><a href="#gm">照片命名</a><a href="#nt">手機通知</a><a href="#rl">規則</a></nav>
+
+  <section id="op"><h2>操作</h2>
+    <p class="desc">平常不用按：開機登入後會自己在背景等，每天${esc(r.schedule_time || '08:00')}之後電腦閒置 ${esc(r.idle_minutes || 10)} 分鐘就備份。<br>
+      今天：${S.today.done ? '已經備份好了' + (S.today.last_ok ? `（${esc(S.today.last_ok.slice(11))}）` : '')
+      : '還沒備份' + (S.today.aborts ? `，被中止 ${S.today.aborts} 次（最近一次 ${esc(S.today.last_abort.slice(11))}），下次閒置會再接著做` : '')}${r.enabled === false ? '。<b>目前所有自動功能都停用中。</b>' : ''}</p>
+    <div class="shelf">
+      <div class="row"><div class="lbl"><b>馬上備份一次</b><span>電腦會自己操作 LINE；動一下滑鼠或按 F12 就停</span></div><button id="opBackup">開始備份</button></div>
+      <div class="row"><div class="lbl"><b>在電腦上看備份</b><span>打開看檔 App（跟手機看到的一樣，只有這台電腦能開）</span></div><button class="line" id="opViewer">打開</button></div>
+      <div class="row"><div class="lbl"><b>TeraBox 網頁</b><span>直接到 TeraBox 看備份資料夾（有廣告）</span></div><a class="btnlink" target="_blank" rel="noopener noreferrer" href="https://www.terabox.com/main?category=all&path=${encodeURIComponent(t.root || '/LINE備份')}">打開</a></div>
+      <div class="row"><div class="lbl"><b>${r.enabled === false ? '重新啟用' : '暫停所有自動功能'}</b><span>${r.enabled === false ? '恢復閒置備份、上傳、舊檔整理、通知' : '不備份、不上傳、不整理舊檔、不發通知；檔案都不會刪'}</span></div>
+        <button class="line" id="opEnable">${r.enabled === false ? '重新啟用' : '暫停'}</button></div>
+      <div class="row"><div class="lbl"><b>刪除這個工具</b><span>會開一個黑色視窗一步一步問你；雲端備份要不要刪會另外問</span></div><button class="danger" id="opUninstall">刪除…</button></div>
+      <div class="msg" id="opMsg"></div></div></section>
+  <section id="ph"><h2>手機</h2>
+    <p class="desc">手機要先在這裡配對才能用看檔 App。配對時用手機相機掃 QR Code，再用 Face ID、指紋或手機密碼確認；之後每次打開看檔 App 都要再確認一次，離開 App 就自動上鎖。手機要有設定螢幕鎖才能配對。</p>
+    <div class="shelf">${S.phones.length ? S.phones.map((p) => `<div class="row"><div class="lbl"><b>${esc(p.name)}</b>
+        <span>${esc(p.added.replace('T', ' ').slice(0, 16))} 配對${p.last ? `，最近一次 ${esc(p.last.replace('T', ' ').slice(0, 16))} 打開` : ''}</span></div>
+        <button class="danger" data-unpair="${esc(p.id)}" data-name="${esc(p.name)}">取消配對</button></div>`).join('')
+      : '<div class="row"><div class="lbl"><b>還沒有配對的手機</b><span>沒配對的手機打開看檔 App 什麼都看不到</span></div></div>'}
+      <div class="row"><button id="addPhone">加一支手機</button><div class="msg" id="phMsg"></div>
+        <div id="qrBox" style="flex-basis:100%"></div></div></div></section>
+
+  <section id="chats"><h2>備份哪些聊天室</h2>
+    <p class="desc">勾選要備份的聊天室。列表是從電腦版 LINE 左邊讀來的${sel.seen_at ? `（${new Date(sel.seen_at * 1000).toLocaleString('zh-TW')} 讀的）` : ''}。</p>
+    <div class="shelf">
+      <div class="tools"><input type="search" id="cq" placeholder="找聊天室" aria-label="找聊天室">
+        <div class="fchips" id="cf">${['全部', '已勾選', '群組', '社群', '其他'].map((k) => `<button type="button" data-f="${k}" class="${k === filter ? 'on' : ''}">${k}</button>`).join('')}</div></div>
+      <div class="chats" id="clist"></div>
+      <div class="row"><div class="lbl"><b>不要備份的種類</b><span>打勾的就不備份</span></div>
+        ${sel.kinds.map((k) => `<label class="switch"><input type="checkbox" class="xk" value="${esc(k)}" ${sel.exclude_kinds.includes(k) ? 'checked' : ''}>${esc(k)}</label>`).join('')}</div>
+      <div class="row"><div class="lbl"><b>不要備份的副檔名</b><span>用逗號分開，例如 mp4, zip</span></div>
+        <input type="text" id="xe" class="grow" value="${esc(sel.exclude_exts.join(', '))}" autocomplete="off"></div>
+      <div class="row"><button id="saveSel">儲存聊天室設定</button><span id="selCount" class="pill mu"></span>
+        <button class="line" id="readChats">重新讀取 LINE 聊天列表</button><div class="msg" id="selMsg"></div></div>
+    </div></section>
+
+  <section id="tb"><h2>TeraBox 雲端空間</h2>
+    <p class="desc">備份的檔案都存在你自己的 TeraBox，資料夾 ${esc(t.root)}。</p>
+    <div class="shelf"><div class="row"><div class="lbl"><b>登入狀態</b><span>${t.set ? '已經設定好登入資料' : '還沒設定'}</span></div>
+      <span class="pill ${t.set ? '' : 'mu'}">${t.set ? '已設定' : '未設定'}</span></div>
+      <div class="row"><div class="lbl"><b>${t.set ? '換一組登入資料' : '貼上登入資料'}</b>
+        <span>1. 用 Chrome 打開 terabox.com，確認已經登入<br>2. 按 F12 →上方「Application（應用程式）」→ 左邊 Cookies → https://www.terabox.com<br>
+        3. 找到名稱是 ndus 的那一列，點兩下 Value 那格，全選複製，貼到下面<br>（網址如果變成 1024terabox.com，就在那個網域底下找 ndus）。這串等於你的登入狀態，不要給別人。</span></div>
+        <textarea id="tbc" autocomplete="off" spellcheck="false" placeholder="ndus=…"></textarea>
+        <button id="tbSave">測試並儲存</button>${t.set ? '<button class="danger" id="tbDel">移除登入資料</button>' : ''}<div class="msg" id="tbMsg"></div></div></div></section>
+
+  <section id="gm"><h2>照片命名（Gemini）</h2>
+    <p class="desc">照片會交給 Google Gemini 看內容，取一個看得懂的檔名。金鑰到 <a href="https://aistudio.google.com/apikey" target="_blank" rel="noopener noreferrer">Google AI Studio</a> 免費申請，只存在這台電腦。</p>
+    <div class="shelf"><div class="row"><div class="lbl"><b>金鑰</b><span>${g.set ? `已設定${g.tail ? `，最後 4 碼 ${esc(g.tail)}` : ''}${g.model ? `，模型 ${esc(g.model)}` : ''}` : '還沒設定'}</span></div>
+      <span class="pill ${g.set ? '' : 'mu'}">${g.set ? '已設定' : '未設定'}</span></div>
+      <div class="row"><div class="lbl"><b>${g.set ? '換一把金鑰' : '貼上金鑰'}</b><span>會先用一張測試圖試試看，成功才存</span></div>
+        <input type="password" id="gk" class="grow" autocomplete="off" spellcheck="false" aria-label="Gemini 金鑰">
+        <button id="gSave">測試並儲存</button>${g.set ? '<button class="danger" id="gDel">移除金鑰</button>' : ''}<div class="msg" id="gMsg"></div></div>
+      <div class="row"><div class="lbl"><b>用 Gemini 幫照片取名</b><span>關掉的話照片保留原本的檔名</span></div>
+        <label class="switch"><input type="checkbox" id="gOn" ${g.rename_photos ? 'checked' : ''}>開啟</label><div class="msg" id="gOnMsg"></div></div></div></section>
+
+  <section id="nt"><h2>手機通知</h2>
+    <p class="desc">用免費的 ntfy App 收通知：手機裝 ntfy，訂閱下面這個頻道名稱。頻道名稱就像密碼，越長越不會被別人猜到。</p>
+    <div class="shelf"><div class="row"><div class="lbl"><b>頻道名稱</b><span>空白就不發手機通知</span></div>
+      <input type="text" id="nTopic" class="grow" value="${esc(n.topic)}" autocomplete="off" spellcheck="false">
+      <button class="line" id="nNew">產生新的</button><button id="nSave">儲存</button><button class="line" id="nTest">發測試通知</button><div class="msg" id="nMsg"></div></div></div></section>
+
+  <section id="rl"><h2>規則</h2>
+    <div class="shelf">
+      <div class="row"><div class="lbl"><b>自動備份</b><span>關掉就完全不備份、不上傳、不整理舊檔</span></div><label class="switch"><input type="checkbox" id="rEn" ${r.enabled !== false ? 'checked' : ''}>開啟</label></div>
+      <div class="row"><div class="lbl"><b>通知</b><span>關掉就不發 Windows 和手機通知</span></div><label class="switch"><input type="checkbox" id="rNo" ${r.notifications !== false ? 'checked' : ''}>開啟</label></div>
+      <div class="row"><div class="lbl"><b>每天最早幾點開始備份</b><br><span class="kv">這個時間之後，電腦第一次閒置夠久就備份；電腦沒開就等開機後補做</span></div><input type="time" id="rTime" value="${esc(r.schedule_time)}"></div>
+      <div class="row"><div class="lbl"><b>電腦閒置幾分鐘後自動備份</b></div><input type="number" id="rIdle" min="1" max="240" value="${esc(r.idle_minutes)}"></div>
+      <div class="row"><div class="lbl"><b>幾天沒打開就壓縮</b><span>以月份為單位，整個月都沒打開才壓縮</span></div><input type="number" id="rComp" min="30" max="3650" value="${esc(r.compress_days)}"></div>
+      <div class="row"><div class="lbl"><b>幾天沒打開就刪除</b><span>會先通知，可以按保留</span></div><input type="number" id="rDel" min="60" max="7300" value="${esc(r.delete_days)}"></div>
+      <div class="row"><div class="lbl"><b>刪除前幾天通知</b></div><input type="number" id="rNote" min="1" max="60" value="${esc(r.delete_notice_days)}"></div>
+      <div class="row"><div class="lbl"><b>新的聊天室第一次備份往前幾天</b></div><input type="number" id="rFirst" min="1" max="3650" value="${esc(r.first_run_days)}"></div>
+      <div class="row"><button id="rSave">儲存規則</button><div class="msg" id="rMsg"></div></div></div></section>
+  <div class="bar"><span class="pill mu">只有這台電腦能用</span><span style="color:var(--mu);font-size:14px">設定完關掉這個分頁就好，30 分鐘沒動作會自動結束</span></div>`;
+  drawChats();
+  bind();
+}
+function drawChats() {
+  const kindOf = (c) => c.kind || '其他';
+  const list = S.select.seen.slice();
+  S.select.chosen.forEach((n) => { if (!list.some((c) => c.name === n)) list.push({ name: n, kind: '' }); });
+  const shown = list.filter((c) => (filter === '全部' || (filter === '已勾選' ? chosen.has(c.name) : kindOf(c) === filter))
+    && (!q || c.name.toLowerCase().includes(q)));
+  $('clist').innerHTML = shown.length ? shown.map((c) => `<label class="chat"><input type="checkbox" value="${esc(c.name)}" ${chosen.has(c.name) ? 'checked' : ''}>
+    <span class="nm">${esc(c.name)}</span>${c.kind && c.kind !== '其他' ? `<span class="k">${esc(c.kind)}</span>` : ''}</label>`).join('')
+    : `<p class="desc" style="padding:12px 0">${S.select.seen.length ? '沒有符合的聊天室' : '還沒讀過 LINE 的聊天列表，請先開著電腦版 LINE，按下面的「重新讀取 LINE 聊天列表」'}</p>`;
+  $('selCount').textContent = `已勾 ${chosen.size} 個`;
+}
+let qrTimer = null;
+function bind() {
+  $('addPhone').onclick = (e) => act(e.target, 'phMsg', async () => {
+    const r = await api('/api/phone/new', {});
+    const before = S.phones.length;
+    $('qrBox').innerHTML = `<div style="display:flex;flex-wrap:wrap;gap:20px;align-items:center;padding-top:8px">
+      <div style="background:#fff;padding:8px;border-radius:12px;line-height:0;width:min(280px,80vw)">${r.svg.replace('<svg ', '<svg style="width:100%;height:auto" ')}</div>
+      <div style="flex:1 1 220px;min-width:0"><b>用手機的相機掃這個 QR Code</b>
+        <p class="desc" style="margin:6px 0">打開後按「配對這台裝置」，再用 Face ID、指紋或裝置密碼確認。<b id="qrLeft"></b> 後失效，只能用一次。</p>
+        <p class="desc" style="margin:10px 0 4px">已經加到主畫面的 App，或掃不到 QR Code：打開看檔 App，輸入配對碼</p>
+        <div style="font:700 30px/1.2 ui-monospace,Consolas,monospace;letter-spacing:3px">${esc(r.code)}</div>
+        <p class="desc" style="margin:8px 0;font-size:13px;overflow-wrap:anywhere">看檔 App 網址：${esc(r.url.split('pair#')[0])}</p>
+        <p class="desc" style="margin:6px 0;font-size:13px">每台裝置（iPhone、iPad 各自）都要配對一次，就算是同一個 Apple ID。</p></div></div>`;
+    let left = r.seconds; clearInterval(qrTimer);
+    qrTimer = setInterval(async () => {
+      left -= 2; const el = $('qrLeft'); if (!el) return clearInterval(qrTimer);
+      el.textContent = `${Math.floor(left / 60)} 分 ${String(left % 60).padStart(2, '0')} 秒`;
+      if (left % 4 === 0) { try { const d = await api('/api/state'); if (d.phones.length > before) { clearInterval(qrTimer); S = d; render(); say('phMsg', '配對好了', true); location.hash = 'ph'; } } catch (e) {} }
+      if (left <= 0) { clearInterval(qrTimer); $('qrBox').innerHTML = ''; say('phMsg', 'QR Code 過期了，要配對請再按一次', false); }
+    }, 2000);
+  }, '');
+  document.querySelectorAll('[data-unpair]').forEach((b) => { b.onclick = () => confirm(`取消「${b.dataset.name}」的配對？那支手機會馬上不能用。`)
+    && act(b, 'phMsg', () => api('/api/phone/remove', { id: b.dataset.unpair }), '已取消配對').then(() => setTimeout(reload, 600)); });
+  $('cq').addEventListener('input', (e) => { q = e.target.value.trim().toLowerCase(); drawChats(); });
+  $('cf').addEventListener('click', (e) => { const b = e.target.closest('[data-f]'); if (!b) return; filter = b.dataset.f;
+    [...$('cf').children].forEach((x) => x.classList.toggle('on', x === b)); drawChats(); });
+  $('clist').addEventListener('change', (e) => { if (e.target.checked) chosen.add(e.target.value); else chosen.delete(e.target.value); $('selCount').textContent = `已勾 ${chosen.size} 個`; });
+  $('saveSel').onclick = (e) => act(e.target, 'selMsg', () => api('/api/select', {
+    chosen: [...chosen], exclude_kinds: [...document.querySelectorAll('.xk:checked')].map((x) => x.value),
+    exclude_exts: $('xe').value.split(/[,，\s]+/).filter(Boolean) }), (r) => `存好了，${r.chosen} 個聊天室會備份`);
+  $('opBackup').onclick = (e) => act(e.target, 'opMsg', async () => { await api('/api/backup-now', {}); await waitJob('opMsg'); }, '備份完成');
+  $('opViewer').onclick = (e) => { const w = window.open('', '_blank'); act(e.target, 'opMsg', async () => { const r = await api('/api/open-viewer', {}); if (w) w.location = r.url; else location.href = r.url; }, '已打開'); };
+  $('opEnable').onclick = (e) => act(e.target, 'opMsg', async () => { await api('/api/enabled', { on: S.rules.enabled === false }); S = await api('/api/state'); render(); },
+    () => S.rules.enabled === false ? '已暫停' : '已重新啟用');
+  $('opUninstall').onclick = (e) => { if (confirm('要刪除 LINE 備份工具嗎？接下來會開一個黑色視窗一步一步確認。')) act(e.target, 'opMsg', () => api('/api/uninstall', {}), '已打開刪除視窗，請照視窗裡的說明做'); };
+  $('readChats').onclick = (e) => act(e.target, 'selMsg', async () => { await api('/api/read-chats', {}); await waitJob(); }, '讀好了，列表已更新');
+  $('tbSave').onclick = (e) => act(e.target, 'tbMsg', () => api('/api/terabox', { cookie: $('tbc').value }), (r) => { $('tbc').value = ''; setTimeout(reload, 1500);
+    return `登入成功，已用 ${(r.used / 1073741824).toFixed(1)} GB / ${(r.total / 1073741824).toFixed(0)} GB`; });
+  if ($('tbDel')) $('tbDel').onclick = (e) => confirm('移除後就不能上傳到 TeraBox，確定嗎？') && act(e.target, 'tbMsg', () => api('/api/terabox', { remove: true }), '已移除').then(() => setTimeout(reload, 800));
+  $('gSave').onclick = (e) => act(e.target, 'gMsg', () => api('/api/gemini', { key: $('gk').value }), (r) => { $('gk').value = ''; setTimeout(reload, 2500);
+    return `成功，用的是 ${r.model}；測試圖取的名字：「${r.sample || '（空白）'}」`; });
+  if ($('gDel')) $('gDel').onclick = (e) => confirm('移除金鑰後照片就不會自動取名，確定嗎？') && act(e.target, 'gMsg', () => api('/api/gemini', { remove: true }), '已移除').then(() => setTimeout(reload, 800));
+  $('gOn').onchange = (e) => act(e.target, 'gOnMsg', () => api('/api/rename', { on: e.target.checked }), '存好了');
+  $('nNew').onclick = () => { const a = new Uint8Array(12); crypto.getRandomValues(a); $('nTopic').value = 'line-backup-' + [...a].map((x) => x.toString(36).padStart(2, '0')).join('').slice(0, 18); say('nMsg', '產生好了，記得按「儲存」，再到手機 ntfy 訂閱這個名稱', true); };
+  $('nSave').onclick = (e) => act(e.target, 'nMsg', () => api('/api/ntfy', { topic: $('nTopic').value }), '存好了');
+  $('nTest').onclick = (e) => act(e.target, 'nMsg', () => api('/api/ntfy/test', {}), '送出了，看看手機有沒有收到');
+  $('rSave').onclick = (e) => act(e.target, 'rMsg', () => api('/api/rules', { enabled: $('rEn').checked, notifications: $('rNo').checked,
+    schedule_time: $('rTime').value, idle_minutes: $('rIdle').value, compress_days: $('rComp').value, delete_days: $('rDel').value,
+    delete_notice_days: $('rNote').value, first_run_days: $('rFirst').value }), '存好了');
+}
+async function waitJob(msgId = 'selMsg') {
+  for (let i = 0; i < 7200; i++) {
+    await new Promise((r) => setTimeout(r, 3000));
+    const d = await api('/api/state');
+    say(msgId, d.job.msg, d.job.state !== 'error');
+    if (msgId !== 'selMsg' && d.job.state === 'done') return;
+    if (d.job.state === 'done') { S.select.seen = d.select.seen; S.select.seen_at = d.select.seen_at; drawChats(); return; }
+    if (d.job.state === 'error') throw new Error(d.job.msg);
+  }
+}
+async function reload() { const y = scrollY; S = await api('/api/state'); render(); scrollTo(0, y); }
+(async () => {
+  if (!TOKEN) { $('app').innerHTML = '<div class="err-page"><h2>請用「設定.bat」打開</h2><p class="desc">這個頁面只有這台電腦能用，要從「設定.bat」打開才有通行碼。</p></div>'; return; }
+  try { await reload(); } catch (e) { $('app').innerHTML = `<div class="err-page"><h2>打不開設定</h2><p class="desc">${esc(e.message)}</p></div>`; }
+})();
+</script></body></html>

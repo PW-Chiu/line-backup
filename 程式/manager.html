@@ -1,0 +1,826 @@
+<!DOCTYPE html>
+<html lang="zh-Hant-TW">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>LINE 備份檔案管理</title>
+<link rel="manifest" href="/manifest.webmanifest">
+<link rel="icon" href="/icon-192.png">
+<link rel="apple-touch-icon" href="/apple-touch-icon.png">
+<meta name="theme-color" content="__THEMECOLOR__">
+<meta name="mobile-web-app-capable" content="yes">
+<meta name="apple-mobile-web-app-capable" content="yes">
+<meta name="apple-mobile-web-app-title" content="LINE備份">
+<meta name="apple-mobile-web-app-status-bar-style" content="default">
+<style>
+  :root {
+    --bg: #f4f6f5; --panel: #fff; --line: #e1e6e3; --text: #17211c; --dim: #66756d;
+    --green: #06c755; --green-soft: #e6f8ed; --red: #d93b3b; --sel: #eef7f1; --r: 12px;
+    --blue: #1c7ed6;
+    --av1: #e8590c; --av2: #1c7ed6; --av3: #2f9e44; --av4: #ae3ec9; --av5: #f08c00; --av6: #0c8599; --av7: #d6336c; --av8: #5f3dc4;
+  }
+  @media (prefers-color-scheme: dark) {
+    :root { --bg: #0f1412; --panel: #171e1b; --line: #26302b; --text: #e6ece9; --dim: #8b9a93;
+            --green-soft: #12301f; --sel: #1c2a23; }
+  }
+  * { box-sizing: border-box; }
+  html, body { margin: 0; height: 100%; background: var(--bg); color: var(--text);
+    font: 14px/1.45 "Microsoft JhengHei", "PingFang TC", "Noto Sans TC", system-ui, sans-serif; }
+  button { font: inherit; color: inherit; cursor: pointer; }
+  .app { display: grid; grid-template-columns: 260px 1fr; grid-template-rows: 56px 1fr; height: 100%; }
+  header { grid-column: 1 / 3; display: flex; align-items: center; gap: 14px; padding: 0 18px;
+    background: var(--panel); border-bottom: 1px solid var(--line); }
+  .logo { width: 30px; height: 30px; border-radius: 8px; background: var(--green); color: #fff;
+    display: grid; place-items: center; font-weight: 800; font-size: 12px; }
+  header h1 { font-size: 16px; margin: 0; white-space: nowrap; }
+  .search { flex: 1; max-width: 520px; display: flex; gap: 6px; margin-left: 12px; }
+  .search input { flex: 1; padding: 8px 12px; border-radius: 10px; border: 1px solid var(--line);
+    background: var(--bg); color: var(--text); font: inherit; outline: none; }
+  .search input:focus { border-color: var(--green); }
+  .quota { margin-left: auto; color: var(--dim); font-size: 12px; white-space: nowrap; }
+  aside { background: var(--panel); border-right: 1px solid var(--line); overflow: auto; padding: 10px 8px; }
+  aside h2 { font-size: 12px; color: var(--dim); margin: 6px 10px 8px; font-weight: 600; }
+  .chat { display: flex; align-items: center; gap: 10px; width: 100%; padding: 8px 10px; border: 0;
+    background: none; border-radius: 9px; text-align: left; }
+  .chat:hover { background: var(--sel); }
+  .chat.on { background: var(--green-soft); font-weight: 600; }
+  .av { flex: none; width: 28px; height: 28px; border-radius: 50%; color: #fff; display: grid;
+    place-items: center; font-size: 12px; font-weight: 700; }
+  .chat span.n { overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
+  .months { margin: 2px 0 6px 48px; display: flex; flex-direction: column; gap: 2px; }
+  .month { border: 0; background: none; text-align: left; padding: 4px 8px; border-radius: 7px; color: var(--dim); }
+  .month:hover { background: var(--sel); color: var(--text); }
+  .month.on { color: var(--green); font-weight: 600; }
+  main { overflow: auto; padding: 16px 22px 40px; }
+  .bar { display: flex; align-items: center; gap: 10px; flex-wrap: wrap; margin-bottom: 14px; }
+  .crumb { font-size: 17px; font-weight: 700; margin-right: 8px; }
+  .chips { display: flex; gap: 6px; }
+  .chipb { padding: 5px 12px; border-radius: 999px; border: 1px solid var(--line); background: var(--panel);
+    color: var(--dim); font-size: 13px; }
+  .chipb.on { background: var(--green); border-color: var(--green); color: #fff; }
+  .count { color: var(--dim); font-size: 12px; margin-left: auto; }
+  .ghost { padding: 6px 12px; border-radius: 9px; border: 1px solid var(--line); background: var(--panel); }
+  h3.group { font-size: 13px; color: var(--dim); margin: 18px 2px 8px; font-weight: 600; }
+  .grid { display: grid; grid-template-columns: repeat(auto-fill, minmax(168px, 1fr)); gap: 12px; }
+  .card { background: var(--panel); border: 1px solid var(--line); border-radius: var(--r); overflow: hidden;
+    cursor: pointer; text-align: left; padding: 0; display: flex; flex-direction: column; }
+  .card:hover { border-color: var(--green); }
+  .thumb { aspect-ratio: 4 / 3; background: var(--bg); display: grid; place-items: center; overflow: hidden; }
+  .thumb img { width: 100%; height: 100%; object-fit: cover; }
+  .ext { font-weight: 800; font-size: 15px; color: #fff; padding: 10px 12px; border-radius: 8px; letter-spacing: .5px; }
+  .meta { padding: 8px 10px 10px; }
+  .meta .nm { font-weight: 600; font-size: 13px; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
+  .meta .sub { color: var(--dim); font-size: 12px; margin-top: 2px; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
+  .empty, .loading { color: var(--dim); padding: 40px; text-align: center; }
+  .err { color: var(--red); }
+  .home { display: grid; grid-template-columns: repeat(auto-fill, minmax(220px, 1fr)); gap: 12px; }
+  .hcard { background: var(--panel); border: 1px solid var(--line); border-radius: var(--r); padding: 14px;
+    display: flex; gap: 12px; align-items: center; cursor: pointer; text-align: left; }
+  .hcard:hover { border-color: var(--green); }
+  .hcard .av { width: 38px; height: 38px; font-size: 15px; }
+  .shade { position: fixed; inset: 0; background: rgba(0,0,0,.55); display: none; align-items: center;
+    justify-content: center; padding: 20px; z-index: 20; }
+  .shade.show { display: flex; }
+  .modal { background: var(--panel); border-radius: 16px; max-width: 860px; width: 100%; max-height: 92vh;
+    overflow: auto; display: grid; grid-template-columns: 1fr 280px; }
+  .modal .pv { background: #000; display: grid; place-items: center; min-height: 300px; position: relative; }
+  .modal .pv img, .modal .pv video { max-width: 100%; max-height: 80vh; display: block; }
+  .modal .pv iframe { width: 100%; height: 80vh; border: 0; background: #fff; }
+  .modal .pv audio { width: 90%; }
+  .pages { width: 100%; max-height: 80vh; overflow: auto; background: #3b3f42; padding: 8px 0; align-self: stretch; }
+  .pages img { display: block; width: calc(100% - 16px); max-width: 1000px; margin: 0 auto 8px; background: #fff;
+    min-height: 120px; max-height: none !important; }
+  .pages .pgno { color: #bbb; font-size: 12px; text-align: center; margin: -4px 0 8px; }
+  .pv .note { color: #ccc; text-align: center; padding: 30px; line-height: 1.8; }
+  .nav { position: absolute; top: 50%; transform: translateY(-50%); width: 42px; height: 42px; border-radius: 50%;
+    border: 0; background: rgba(0,0,0,.45); color: #fff; font-size: 22px; line-height: 1; z-index: 2; }
+  .nav.l { left: 8px; } .nav.r { right: 8px; }
+  .x { position: absolute; top: 8px; right: 8px; width: 38px; height: 38px; border-radius: 50%; border: 0;
+    background: rgba(0,0,0,.55); color: #fff; font-size: 20px; z-index: 3; }
+  .loadtag { position: absolute; left: 10px; bottom: 10px; color: #fff; background: rgba(0,0,0,.5); font-size: 12px;
+    padding: 3px 9px; border-radius: 999px; }
+  .rlist { display: flex; flex-direction: column; gap: 6px; margin-bottom: 18px; }
+  .ritem { display: flex; gap: 10px; align-items: center; background: var(--panel); border: 1px solid var(--line);
+    border-radius: 10px; padding: 8px 12px; text-align: left; }
+  .ritem:hover { border-color: var(--green); }
+  .ritem .kv { margin-left: auto; white-space: nowrap; }
+  .seen { color: var(--green); }
+  .modal .side { padding: 18px; display: flex; flex-direction: column; gap: 10px; }
+  .modal .side .nm { font-weight: 700; word-break: break-all; }
+  .kv { color: var(--dim); font-size: 12px; word-break: break-all; }
+  .btn { padding: 9px 12px; border-radius: 10px; border: 0; background: var(--green); color: #fff; font-weight: 600; }
+  .btn.line { background: transparent; border: 1px solid var(--line); color: var(--text); font-weight: 500; }
+  .btn.red { background: transparent; border: 1px solid var(--red); color: var(--red); font-weight: 500; }
+  .row { display: flex; gap: 6px; }
+  .row input { flex: 1; min-width: 0; padding: 8px 10px; border-radius: 9px; border: 1px solid var(--line);
+    background: var(--bg); color: var(--text); font: inherit; }
+  .dlg { background: var(--panel); border-radius: 14px; padding: 20px; max-width: 420px; width: 100%; }
+  .dlg p { margin: 0 0 16px; }
+  .toast { position: fixed; left: 50%; bottom: 24px; transform: translateX(-50%); background: #222; color: #fff;
+    padding: 9px 16px; border-radius: 999px; opacity: 0; transition: .2s; pointer-events: none; z-index: 30; }
+  .toast.show { opacity: 1; }
+  @media (max-width: 760px) {
+    .app { grid-template-columns: 1fr; grid-template-rows: auto 1fr; }
+    header { grid-column: 1; flex-wrap: wrap; padding: 10px 12px; }
+    .search { order: 3; max-width: none; flex-basis: 100%; margin: 0; }
+    aside { display: none; }
+    .tools { margin-left: auto; }
+    .quota { order: 2; flex-basis: 100%; margin: 0; text-align: right; }
+    .mgrid { grid-template-columns: repeat(2, minmax(0, 1fr)); gap: 10px; }
+    .modal { grid-template-columns: 1fr; max-height: 100%; border-radius: 0; }
+    main { padding: 12px 10px 40px; }
+    .grid { grid-template-columns: repeat(2, minmax(0, 1fr)); gap: 8px; }
+    .count { margin-left: 0; }
+    .shade { padding: 0; }
+    .modal .pv { min-height: 55vh; }
+    .modal .pv img, .modal .pv video { max-height: 70vh; }
+    .modal .pv iframe { height: 70vh; }
+    .pages { max-height: 72vh; }
+  }
+  a.ghost, a.btn { color: inherit; text-decoration: none; }
+  a.btn:not(.line):not(.red) { color: #fff; }
+  img.logo { width: 32px; height: 32px; border-radius: 8px; flex: none; background: none !important; border: 0 !important;
+    box-shadow: none !important; transform: none !important; padding: 0 !important; }
+  .tools { display: flex; gap: 6px; flex: none; }
+  .tool { display: flex; align-items: center; gap: 4px; font-size: 12px; color: var(--dim); }
+  .tool select { font: inherit; font-size: 13px; color: var(--text); background: var(--panel); border: 1px solid var(--line);
+    border-radius: 8px; padding: 5px 6px; max-width: 132px; }
+  .av { overflow: hidden; position: relative; }
+  .av img { position: absolute; inset: 0; width: 100%; height: 100%; object-fit: cover; border-radius: 50%; transform: scale(1.08); }
+  .av-all { background: var(--blue) url("data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 24 24' fill='%23fff'%3E%3Crect x='4' y='4' width='7' height='7' rx='1.5'/%3E%3Crect x='13' y='4' width='7' height='7' rx='1.5'/%3E%3Crect x='4' y='13' width='7' height='7' rx='1.5'/%3E%3Crect x='13' y='13' width='7' height='7' rx='1.5'/%3E%3C/svg%3E") center / 62% no-repeat; }
+  .crumbs { display: flex; flex-wrap: wrap; align-items: center; gap: 4px; margin-bottom: 4px; font-size: 13px; color: var(--dim); }
+  .crumbs button { border: 0; background: none; padding: 2px 4px; color: var(--green); text-decoration: underline; text-underline-offset: 3px; }
+  .mgrid { display: grid; grid-template-columns: repeat(auto-fill, minmax(150px, 1fr)); gap: 12px; }
+  .mcard { background: var(--panel); border: 1px solid var(--line); border-radius: var(--r); padding: 22px 12px; text-align: center; }
+  .mcard .cov { aspect-ratio: 16 / 10; background: var(--sel); display: grid; place-items: center; overflow: hidden; color: var(--dim); }
+  .mcard .cov img { width: 100%; height: 100%; object-fit: cover; }
+  .mcard .mn { font-size: 19px; font-weight: 800; }
+  .sortbtn { display: inline-flex; align-items: center; gap: 4px; border: 1px solid var(--line); border-radius: 8px; background: var(--panel);
+    padding: 0 4px 0 9px; color: var(--text); font-size: 13px; }
+  .sortbtn select { border: 0; background: transparent; color: inherit; font: inherit; padding: 6px 2px; }
+  .mcard .kv { padding: 0 10px 10px; display: block; }
+  .ritem > span:not(.av):not(.kv) { min-width: 0; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; flex: 1; }
+</style>
+<style id="layout">
+#lock { position: fixed; inset: 0; z-index: 9999; background: var(--bg, #fdfdfb); color: var(--text, #141414); display: grid; place-items: center; padding: 24px; }
+#lock[hidden] { display: none; }
+#lock .lockin { max-width: 340px; text-align: center; display: flex; flex-direction: column; align-items: center; gap: 12px; }
+#lock img { border-radius: 16px; }
+#lock h1 { font-size: 23px; margin: 4px 0 0; }
+#lock .lockmsg { color: var(--dim, #5b5b58); margin: 0 0 8px; line-height: 1.6; }
+#lock .lockgo { min-height: 52px; min-width: 220px; font-size: 17px; }
+#lock .pairin { width: 240px; min-height: 48px; text-align: center; letter-spacing: 2px; border: 1px solid var(--line, #ccc); border-radius: 10px; background: var(--paper, #fff); color: inherit; text-transform: uppercase; }
+/* iPhone 點到小於 16px 的輸入框或選單會自動放大頁面，放大後就能左右滑；一律 16px 就不會放大 */
+input, select, textarea { font-size: 16px !important; }
+/* 舊版 iPhone 不認得 overflow-x: clip，先用 hidden 擋住左右滑 */
+html, body { max-width: 100%; overflow-x: hidden; }
+@supports (overflow-x: clip) { html, body { overflow-x: clip; } }
+/* 真正上下捲動的是 main 和預覽視窗；只准上下，不准左右；長檔名一律換行或省略，不撐寬 */
+main, aside, .modal { overflow-x: hidden !important; overscroll-behavior-x: none; touch-action: pan-y pinch-zoom; }
+main { max-width: 100vw; }
+main .nm, main .ds, main .sub, main h2, main h3, .modal { overflow-wrap: anywhere; }
+
+  .search { position: relative; }
+  .search input { padding-right: 44px !important; font-size: 16px; }
+  .search input::-webkit-search-cancel-button { display: none; }
+  .search .sicon { position: absolute; right: 14px; top: 50%; width: 20px; height: 20px; transform: translateY(-50%) rotate(-8deg);
+    fill: none; stroke: color-mix(in oklab, var(--sel) 78%, var(--text)); stroke-width: 2.2; stroke-linecap: round; pointer-events: none; }
+  /* 版面（不分風格）：照片像相簿一樣排滿，文件用一列一列的清單，不再全部塞成一樣的卡片 */
+  .crumbs { display: flex; align-items: center; gap: 10px; margin: 0 0 6px; font-size: 13px; color: var(--dim); }
+  .crumbs .back { width: 30px; height: 30px; border-radius: 50%; border: 1px solid var(--line); background: var(--panel);
+    color: var(--text); font-size: 18px; line-height: 1; display: grid; place-items: center; padding: 0 0 2px; flex: none; }
+  .crumbs .path { display: flex; flex-wrap: wrap; align-items: baseline; gap: 2px 0; letter-spacing: .06em; }
+  .crumbs .path button { border: 0; background: none; padding: 0; color: var(--dim); text-decoration: none; font: inherit; }
+  .crumbs .path button:hover { color: var(--red, var(--green)); }
+  .crumbs .path i { font-style: normal; opacity: .45; margin: 0 7px; }
+  .crumbs .path b { color: var(--text); font-weight: 700; }
+  .ttl { font-size: 26px; font-weight: 800; letter-spacing: .02em; margin: 2px 0 10px; }
+  .tabs { display: flex; gap: 18px; border-bottom: 1px solid var(--line); margin-bottom: 12px; align-items: flex-end; }
+  .tabs .chipb { border: 0 !important; background: none !important; border-radius: 0; padding: 8px 0 9px; color: var(--dim) !important;
+    font-size: 14px; box-shadow: none !important; position: relative; }
+  .tabs .chipb.on { color: var(--text) !important; font-weight: 800; }
+  .tabs .chipb.on::after { content: ''; position: absolute; left: 0; right: 0; bottom: -1px; height: 3px; background: var(--red, var(--green)); }
+  .tabs .sortbtn { margin-left: auto; border: 0; background: none; padding: 0 0 6px; color: var(--dim); }
+  .sortbtn select { outline: none; -webkit-appearance: none; appearance: none; color: var(--text); font-weight: 700; padding: 6px 2px; }
+  .sortbtn select:focus, .sortbtn select:focus-visible { outline: none; box-shadow: none; }
+  .sortbtn::after { content: '▾'; font-size: 11px; margin-left: -2px; }
+  .sumline { color: var(--dim); font-size: 12px; margin: -4px 0 10px; }
+  .sec { font-size: 12px; letter-spacing: .12em; color: var(--dim); margin: 16px 0 8px; font-weight: 700; }
+  .gallery { display: grid; grid-template-columns: repeat(auto-fill, minmax(110px, 1fr)); gap: 3px; }
+  .gallery .card { border: 0 !important; border-radius: 0 !important; box-shadow: none !important; padding: 0; background: var(--sel) !important; }
+  .gallery .thumb { aspect-ratio: 1; margin: 0 !important; border: 0 !important; position: relative; display: block; }
+  .gallery .thumb img { position: absolute; inset: 0; width: 100%; height: 100%; object-fit: cover; }
+  .gallery .thumb .ext { position: absolute; left: 50%; top: 50%; transform: translate(-50%, -50%); }
+  .gallery .play { position: absolute; right: 6px; bottom: 6px; color: #fff; font-size: 12px; background: rgba(0,0,0,.55); border-radius: 4px; padding: 1px 5px; }
+  .gallery .dot { position: absolute; left: 6px; top: 6px; width: 8px; height: 8px; border-radius: 50%; background: var(--red, var(--green)); box-shadow: 0 0 0 2px #fff; }
+  .dlist { display: flex; flex-direction: column; background: var(--panel); border-radius: 3px; overflow: hidden; }
+  .dlist .card { display: flex !important; flex-direction: row !important; justify-content: flex-start; align-items: center; gap: 12px; width: 100%; padding: 12px 14px; border: 0 !important; border-radius: 0 !important;
+    box-shadow: none !important; background: none !important; border-bottom: 1px solid var(--line) !important; text-align: left; }
+  .dlist .card:last-child { border-bottom: 0 !important; }
+  .dlist .badge { flex: none; width: 42px; height: 50px; border-radius: 3px 10px 3px 3px; color: #fff; font-size: 11px; font-weight: 800;
+    display: grid; place-items: end center; padding-bottom: 7px; letter-spacing: .04em; }
+  .dlist .nm { font-weight: 700; font-size: 14px; line-height: 1.35; display: -webkit-box; -webkit-line-clamp: 2; -webkit-box-orient: vertical; overflow: hidden; word-break: break-all; }
+  .dlist .sub { color: var(--dim); font-size: 12px; margin-top: 3px; }
+  .dlist .txt { min-width: 0; flex: 1; }
+  .dlist .sub > span + span { margin-left: 10px; }
+  .day .chip, .day .dn, .day .dl { display: none; }
+  .day { margin: 14px 0 8px; }
+  .home .hn { font-weight: 700; }
+  .foot { display: flex; gap: 18px; justify-content: center; margin: 22px 0 8px; font-size: 13px; }
+  .foot a, .foot button { color: var(--dim); background: none; border: 0; padding: 4px; text-decoration: underline; text-underline-offset: 3px; font: inherit; }
+  .mgrid { grid-template-columns: repeat(auto-fill, minmax(140px, 1fr)); }
+  @media (max-width: 720px) { .gallery { grid-template-columns: repeat(3, minmax(0, 1fr)); } }
+</style>
+<style id="theme">
+__THEME__
+</style>
+
+</head>
+<body>
+<div class="app">
+  <header>
+    <img class="logo" src="/icon-192.png" alt=""><h1>LINE 備份</h1>
+    <form class="search" id="sform"><input id="q" type="search" aria-label="搜尋檔名" autocomplete="off" enterkeyhint="search">
+      <svg class="sicon" viewBox="0 0 24 24" aria-hidden="true"><circle cx="10" cy="10" r="6.2"/><path d="M14.6 14.6 20 20"/></svg></form>
+    <div class="quota" id="quota"></div>
+    <div class="tools">
+      <label class="tool aa" title="字的大小"><span>Aa</span><select id="fsSel" aria-label="字的大小">
+        <option value="0.9">小</option><option value="1">標準</option><option value="1.15">大</option><option value="1.3">特大</option></select></label>
+    </div>
+  </header>
+  <aside>
+    <button class="chat" id="homeBtn"><span class="av av-all"></span><span class="n">所有聊天室</span></button>
+    <h2>聊天室</h2>
+    <div id="chats"><div class="loading">讀取中…</div></div>
+  </aside>
+  <main id="main"><div class="loading">讀取中…</div></main>
+</div>
+
+<div class="shade" id="shade"><div class="modal" id="modal"></div></div>
+<div class="shade" id="ask"><div class="dlg" id="dlg"></div></div>
+<div class="toast" id="toast"></div>
+
+<script>
+let TOKEN = "__TOKEN__";                     // 手機：Face ID 解鎖後才拿到，只放在記憶體，離開 App 就丟掉
+const PHONE = "__MODE__" === "phone";        // 從公開網址連進來的手機：只能看、下載、刪除
+const VIEW_ONLY = PHONE;
+const ROOT = __ROOT__;
+const COLORS = ['var(--av1)','var(--av2)','var(--av3)','var(--av4)','var(--av5)','var(--av6)','var(--av7)','var(--av8)'];   // 顏色由風格檔決定
+const EXTC = { pdf:'#d6336c', doc:'#1c7ed6', docx:'#1c7ed6', xls:'#2f9e44', xlsx:'#2f9e44', csv:'#2f9e44',
+  ppt:'#e8590c', pptx:'#e8590c', zip:'#5f3dc4', rar:'#5f3dc4', '7z':'#5f3dc4', mp4:'#0c8599', mov:'#0c8599',
+  mp3:'#ae3ec9', m4a:'#ae3ec9', txt:'#5f6b65',
+  dwg:'#c92a2a', dxf:'#c92a2a', step:'#1098ad', stp:'#1098ad', igs:'#1098ad', iges:'#1098ad', stl:'#1098ad',
+  exe:'#343a40', msi:'#343a40' };
+let WEB = 'https://www.terabox.com/main?category=all&path=';
+let chats = [], cur = { chat: null, month: null }, view = [], filter = '全部', title = '';
+const $ = (id) => document.getElementById(id);
+
+const OFFLINE = '電腦那邊暫時沒有回應（可能正在重新啟動、睡眠或關機）。請等幾秒再按「重試」。';
+async function api(path, body, tries) {
+  tries = tries === undefined ? (body ? 0 : 2) : tries;          // 讀資料失敗會自己再試兩次
+  let r, d;
+  try {
+    r = await fetch(path, body ? { method: 'POST', headers: { 'X-Token': TOKEN, 'Content-Type': 'application/json' },
+      body: JSON.stringify(body) } : { headers: { 'X-Token': TOKEN } });
+    const text = await r.text();
+    try { d = JSON.parse(text); } catch (_) { d = null; }      // 收到的不是資料（例如連線服務的錯誤頁）
+    if (PHONE && d && d.locked) { lockNow(); throw new Error('請重新解鎖'); }
+  } catch (e) { if (e.message === '請重新解鎖') throw e; d = null; }
+  if (!d) {
+    if (tries > 0) { await new Promise((ok) => setTimeout(ok, 1500)); return api(path, body, tries - 1); }
+    throw new Error(OFFLINE);
+  }
+  if (!d.ok) throw new Error(d.error || '發生錯誤');
+  return d.data;
+}
+const esc = (s) => String(s).replace(/[&<>"']/g, (c) => ({ '&':'&amp;','<':'&lt;','>':'&gt;','"':'&quot;',"'":'&#39;' }[c]));
+const color = (n) => { let h = 0; for (const c of n) h = (h * 31 + c.codePointAt(0)) >>> 0; return COLORS[h % COLORS.length]; };
+const size = (b) => b < 1024 ? b + ' B' : b < 1048576 ? (b / 1024).toFixed(0) + ' KB' : b < 1073741824 ? (b / 1048576).toFixed(1) + ' MB' : (b / 1073741824).toFixed(2) + ' GB';
+const extOf = (n) => (n.match(/\.([^.]+)$/) || [, ''])[1].toLowerCase();
+const thumbUrl = (u) => '/api/thumb?t=' + encodeURIComponent(TOKEN) + '&u=' + encodeURIComponent(u);
+const fileUrl = (p) => '/api/file?t=' + encodeURIComponent(TOKEN) + '&path=' + encodeURIComponent(p);
+const ON_PC = ['127.0.0.1', 'localhost'].includes(location.hostname);
+const PREVIEW = { img: ['jpg','jpeg','png','gif','webp','bmp'], video: ['mp4','m4v','webm','mov'], audio: ['mp3','m4a','aac','wav','ogg'],
+  pdf: ['pdf'], doc: ['doc','docx','rtf','odt','ppt','pptx','pps','ppsx','odp','xls','xlsx','ods','dwg','dxf'],
+  text: ['txt','csv','log'] };
+const ARC = '.封存.tar.xz';
+const pvKind = (n) => { if (n.endsWith(ARC)) return 'arc'; const e = extOf(n); return Object.keys(PREVIEW).find((k) => PREVIEW[k].includes(e)) || ''; };
+const ago = (iso) => { if (!iso) return ''; const d = (Date.now() - new Date(iso)) / 86400000;
+  return d < 1 ? '今天' : d < 2 ? '昨天' : Math.floor(d) + ' 天前'; };
+const chatOf = (p) => p.slice(ROOT.length + 1).split('/')[0];
+// 聊天室頭像：LINE 的真頭像（備份時截的），還沒有就用最新一張照片，再沒有就只留顏色
+const avatar = (name) => `<span class="av" style="background:${color(name)}"><img src="/api/avatar?t=${encodeURIComponent(TOKEN)}&chat=${encodeURIComponent(name)}" alt="" loading="lazy" onerror="this.remove()"></span>`;
+function toast(m) { const t = $('toast'); t.textContent = m; t.classList.add('show'); clearTimeout(t._h); t._h = setTimeout(() => t.classList.remove('show'), 2200); }
+function err(e) { $('main').innerHTML = `<div class="empty err">${esc(e.message || e)}<br><br><button class="btn" id="retry">重試</button></div>`; }
+
+// ---------------- 左邊聊天室
+function renderChats() {
+  $('homeBtn').classList.toggle('on', !cur.chat && !title.startsWith('搜尋'));
+  if (!chats.length) { $('chats').innerHTML = '<div class="empty">雲端還沒有備份</div>'; return; }
+  $('chats').innerHTML = chats.map((c) => {
+    const on = cur.chat === c.name;
+    const months = on && c.months ? `<div class="months">${c.months.map((m) =>
+      `<button class="month ${cur.month === m.name ? 'on' : ''}" data-m="${esc(m.name)}">${esc(m.name)}</button>`).join('')}</div>` : '';
+    return `<button class="chat ${on && !cur.month ? 'on' : ''}" data-c="${esc(c.name)}">
+      ${avatar(c.name)}<span class="n">${esc(c.name)}</span></button>${months}`;
+  }).join('');
+}
+$('chats').addEventListener('click', (e) => {
+  const m = e.target.closest('.month'); if (m) return go(cur.chat, m.dataset.m);
+  const c = e.target.closest('.chat'); if (c) go(c.dataset.c);
+});
+$('homeBtn').addEventListener('click', () => go(''));
+function go(chat, month) {
+  const h = chat ? '#/' + encodeURIComponent(chat) + (month ? '/' + encodeURIComponent(month) : '') : '#/';
+  if (location.hash === h) route(); else location.hash = h;
+}
+function route() {
+  const parts = location.hash.replace(/^#\/?/, '').split('/').filter(Boolean).map(decodeURIComponent);
+  if (!chats.length) return;
+  if (parts[0] && chats.some((c) => c.name === parts[0])) return parts[1] ? openMonth(parts[0], parts[1]) : openChat(parts[0]);
+  home();
+}
+window.addEventListener('hashchange', route);
+const ym = (n) => { const r = /^(\d{4})-(\d{2})$/.exec(n || ''); return r ? `${r[1]} 年 ${+r[2]} 月` : n; };
+const crumbs = () => !cur.chat ? '' : `<nav class="crumbs"><button class="uplink" data-c="${cur.month ? esc(cur.chat) : ''}"><span class="arr" aria-hidden="true">‹</span>${esc(cur.month ? cur.chat : '聊天室')}</button></nav>`;
+// 每個聊天室／月份有幾個檔案、幾個沒看過（伺服器有快取，讀一次就好）
+async function monthFiles(c, m) {
+  c.lists = c.lists || {};
+  if (!c.lists[m.name]) c.lists[m.name] = (await api(`/api/list?dir=${encodeURIComponent(m.path)}`)).filter((x) => !x.dir);
+  return c.lists[m.name];
+}
+async function chatStats(c) {
+  if (!c.months) await loadMonths(c);
+  const per = await Promise.all(c.months.map((m) => monthFiles(c, m)));
+  const all = [].concat(c.loose || [], ...per);
+  return { months: c.months.length, files: all.length, unseen: all.filter((x) => !x.viewed).length };
+}
+const pill = (unseen) => unseen ? `<span class="pill">${unseen} 個沒看過</span>` : '<span class="pill mu">都看過了</span>';
+
+// ---------------- 主畫面
+let recent = [], pending = [];
+function home() {
+  cur = { chat: null, month: null }; title = ''; renderChats();
+  const rec = recent.length ? `<h3 class="sh">最近打開</h3><div class="shelf">${recent.slice(0, 6).map((r, i) => {
+      const nm = r.path.split('/').pop().replace(/^\d{4}-\d{2}-\d{2}_\d{4}_/, '');
+      return `<button class="ritem" data-r="${i}">${avatar(chatOf(r.path))}<span class="tx"><span class="nm">${esc(nm)}</span><span class="ds">${esc(chatOf(r.path))}</span></span><span class="pill mu">${ago(r.at)}</span></button>`; }).join('')}</div>` : '';
+  const pend = pending.length ? `<h3 class="sh warn">三年沒打開，快要刪除</h3><div class="shelf">${pending.map((r, i) =>
+      `<div class="ritem"><span class="tx"><span class="nm">${esc(r.path.split('/').pop())}</span><span class="ds">${esc(chatOf(r.path))}，${esc(r.delete_on)} 刪除</span></span>
+       <button class="btn line" data-keep="${i}">保留</button></div>`).join('')}</div>` : '';
+  $('main').innerHTML = pend + `<h2 class="ttl">聊天室</h2>` +
+    (chats.length ? `<div class="shelf">${chats.map((c, k) => `<button class="hcard" data-c="${esc(c.name)}">${avatar(c.name)}
+      <span class="tx"><span class="nm">${esc(c.name)}</span><span class="ds" id="cs${k}">&nbsp;</span></span><span id="cp${k}"></span></button>`).join('')}</div>`
+      : '<div class="empty">雲端還沒有備份，第一次備份完就會出現在這裡</div>') + rec;
+  chats.forEach((c, k) => { c.lists = {}; chatStats(c).then((st) => {
+    if (!$('cs' + k)) return;
+    $('cs' + k).textContent = `${st.months} 個月份，${st.files} 個檔案`;
+    $('cp' + k).outerHTML = pill(st.unseen);
+  }).catch(() => {}); });
+}
+// 縮圖讀不到就換成副檔名色塊
+document.addEventListener('error', (e) => {
+  const im = e.target;
+  if (im.tagName !== 'IMG' || !im.closest('.thumb')) return;
+  const n = im.closest('.card') ? view[+im.closest('.card').dataset.i] : null;
+  const ex = n ? extOf(n.name) : '';
+  im.outerHTML = `<span class="ext" style="background:${EXTC[ex] || '#5f6b65'}">${esc((ex || '檔').toUpperCase().slice(0, 5))}</span>`;
+}, true);
+$('main').addEventListener('click', (e) => {
+  const h = e.target.closest('.hcard'); if (h) return go(h.dataset.c);
+  const mc = e.target.closest('.mcard'); if (mc) return go(cur.chat, mc.dataset.m);
+  const cb = e.target.closest('.crumbs button'); if (cb) return go(cb.dataset.c || '', '');
+  const kp = e.target.closest('[data-keep]');
+  if (kp) { const r = pending[+kp.dataset.keep];
+    return api('/api/keep', { path: r.path }).then(() => { pending = pending.filter((y) => y !== r); toast('已保留，重新算三年'); home(); }).catch((er) => toast(er.message)); }
+  const ri = e.target.closest('.ritem[data-r]'); if (ri) return openRecent(recent[+ri.dataset.r]);
+  const c = e.target.closest('.card'); if (c) return showFile(view[+c.dataset.i]);
+  const f = e.target.closest('.chipb'); if (f) { filter = f.dataset.f; return renderFiles(); }
+  if (e.target.id === 'refresh') return refresh();
+  if (e.target.id === 'retry') return chats.length ? refresh() : start(true);
+});
+
+async function loadMonths(c, fresh) {
+  const list = await api(`/api/list?dir=${encodeURIComponent(ROOT + '/' + c.name)}${fresh ? '&fresh=1' : ''}`);
+  c.months = list.filter((x) => x.dir).sort((a, b) => b.name.localeCompare(a.name));
+  c.loose = list.filter((x) => !x.dir);
+}
+async function openChat(name, fresh) {
+  const c = chats.find((x) => x.name === name); if (!c) return;
+  cur = { chat: name, month: null }; title = name; filter = '全部';
+  $('main').innerHTML = crumbs() + '<div class="loading">讀取中…</div>'; renderChats();
+  try {
+    await loadMonths(c, fresh); renderChats();
+    c.lists = {};                     // 看過的狀態可能變了，重新讀（伺服器有快取，很快）
+    const ms = c.months.slice().sort((a, b) => (a.name < b.name ? 1 : -1));
+    const mcards = ms.map((m, k) => `<button class="mcard" data-m="${esc(m.name)}"><span class="tx"><span class="nm">${esc(ym(m.name))}</span>
+      <span class="ds" id="ms${k}">&nbsp;</span></span><span id="mp${k}"></span></button>`).join('');
+    setTimeout(() => ms.forEach((m, k) => monthFiles(c, m).then((fs) => {
+      if (!$('ms' + k)) return;
+      const p = fs.filter((x) => x.kind === '照片' || x.kind === '影片').length;
+      $('ms' + k).textContent = [p ? `照片 ${p}` : '', fs.length - p ? `文件 ${fs.length - p}` : ''].filter(Boolean).join('，') || '沒有檔案';
+      $('mp' + k).outerHTML = pill(fs.filter((x) => !x.viewed).length);
+    }).catch(() => {})), 0);
+    view = c.loose;
+    $('main').innerHTML = crumbs() + `<h2 class="ttl">${esc(name)}</h2>` +
+      (c.months.length ? `<div class="shelf">${mcards}</div>` : '<div class="empty">這個聊天室還沒有備份</div>') +
+      (c.loose.length ? `<h3 class="sh">沒有日期的檔案</h3>${layout(sorted(c.loose.map((x, i) => [x, i])))}` : '') + foot(ROOT + '/' + name);
+  } catch (e) { err(e); }
+}
+async function openMonth(chat, month, fresh) {
+  cur = { chat, month }; title = month; filter = '全部'; renderChats();
+  $('main').innerHTML = crumbs() + '<div class="loading">讀取中…</div>';
+  try { view = (await api(`/api/list?dir=${encodeURIComponent(ROOT + '/' + chat + '/' + month)}${fresh ? '&fresh=1' : ''}`)).filter((x) => !x.dir); renderFiles(); }
+  catch (e) { err(e); }
+}
+function refresh() {
+  if (title.startsWith('搜尋')) return doSearch(title.slice(4).replace(/^「|」$/g, ''));
+  if (cur.month) return openMonth(cur.chat, cur.month, true);
+  if (cur.chat) return openChat(cur.chat, true);
+  return start(true);
+}
+
+const isPic = (x) => !!x.thumb && (x.kind === '照片' || x.kind === '影片');
+function tile(x, i) {
+  return `<button class="card" data-i="${i}" title="${esc(x.show)}"><div class="thumb"><img loading="lazy" src="${thumbUrl(x.thumb)}" alt="">
+    ${x.kind === '影片' ? '<span class="play">▶</span>' : ''}${x.viewed ? '' : ''}</div></button>`;
+}
+function row(x, i) {
+  const e = extOf(x.name), arc = x.name.endsWith(ARC);
+  const where = title.startsWith('搜尋') ? chatOf(x.path) + '，' : '';
+  const when = x.date ? `${+x.date.slice(5, 7)}/${+x.date.slice(8, 10)} ${x.time}` : '';
+  return `<button class="card" data-i="${i}"><span class="badge" style="background:${arc ? '#5f3dc4' : EXTC[e] || '#5b5b58'}">${esc(arc ? '封存' : (e || '檔').toUpperCase().slice(0, 4))}</span>
+    <span class="txt"><span class="nm">${esc(x.show)}</span><span class="sub">${esc(where + (when ? when + '，' : '') + size(x.size))}</span></span>${x.viewed ? '<span class="pill">看過</span>' : ''}</button>`;
+}
+const WD = '日一二三四五六';
+const byDate = () => (localStorage.getItem('lb_sort') || 'date-d').startsWith('date');
+function block(pairs) {
+  const pics = pairs.filter(([x]) => isPic(x)), docs = pairs.filter(([x]) => !isPic(x));
+  return (pics.length ? `<div class="gallery">${pics.map(([x, i]) => tile(x, i)).join('')}</div>` : '')
+    + (docs.length ? `<div class="dlist">${docs.map(([x, i]) => row(x, i)).join('')}</div>` : '');
+}
+function dayHead(d) {
+  if (!d) return '<div class="day"><span class="chip">日期不明</span></div>';
+  const t = new Date(d + 'T00:00'), m = +d.slice(5, 7), dd = +d.slice(8, 10), w = WD[t.getDay()];
+  return `<div class="day"><span class="chip">${m}/${dd}（${w}）</span><span class="dn">${dd}</span><span class="dl">${m} 月<br>星期${w}</span></div>`;
+}
+function layout(pairs) {
+  const pics = pairs.filter(([x]) => isPic(x)), docs = pairs.filter(([x]) => !isPic(x));
+  const flat = (pics.length ? `<div class="gallery">${pics.map(([x, i]) => tile(x, i)).join('')}</div>` : '')
+    + (docs.length ? `<div class="dlist shelf">${docs.map(([x, i]) => row(x, i)).join('')}</div>` : '');
+  if (!cur.month) return flat;
+  // 月份裡一律一天一段，日期大的在最上面；同一天裡照「排序」排
+  const days = {};
+  pairs.forEach((pr) => { (days[pr[0].date || ''] = days[pr[0].date || ''] || []).push(pr); });
+  return Object.keys(days).sort((a, b) => b.localeCompare(a)).map((d) => {
+    const ps = days[d], ph = ps.filter(([x]) => isPic(x)), dc = ps.filter(([x]) => !isPic(x));
+    const t = d && new Date(d + 'T00:00');
+    const head = d ? `<span class="dnum">${+d.slice(8, 10)}</span><span class="dtx">${+d.slice(5, 7)} 月 ${+d.slice(8, 10)} 日，星期${WD[t.getDay()]}<br><span>${ps.length} 個檔案</span></span>`
+      : `<span class="dtx">日期不明<br><span>${ps.length} 個檔案</span></span>`;
+    return `<section class="dsec"><h3 class="dhead">${head}</h3>`
+      + (ph.length ? `<div class="gallery">${ph.map(([x, i]) => tile(x, i)).join('')}</div>` : '')
+      + (dc.length ? `<div class="dlist shelf${ph.length ? ' after' : ''}">${dc.map(([x, i]) => row(x, i)).join('')}</div>` : '') + '</section>';
+  }).join('');
+}
+const foot = (folder) => `<div class="foot">${folder ? `<a href="${WEB + encodeURIComponent(folder)}" target="_blank" rel="noopener">在 TeraBox 開啟</a>` : ''}<button id="refresh">重新整理</button></div>`;
+function card(x, i) {
+  const e = extOf(x.name);
+  const pic = x.name.endsWith(ARC) ? '<span class="ext" style="background:#5f3dc4">封存</span>' : x.thumb ? `<img loading="lazy" src="${thumbUrl(x.thumb)}" alt="">`
+    : `<span class="ext" style="background:${EXTC[e] || '#5f6b65'}">${esc((e || '檔').toUpperCase().slice(0, 5))}</span>`;
+  const where = title.startsWith('搜尋') ? esc(chatOf(x.path)) + ' · ' : '';
+  return `<button class="card" data-i="${i}"><div class="thumb">${pic}</div><div class="meta">
+    <div class="nm" title="${esc(x.show)}">${esc(x.show)}</div>
+    <div class="sub">${where}${esc(x.date)} ${esc(x.time)} · ${size(x.size)}${x.viewed ? ' · <span class="seen">看過</span>' : ''}</div></div></button>`;
+}
+const SORTS = [['date-d', '時間：新到舊'], ['date-a', '時間：舊到新'], ['size-d', '大小：大到小'], ['size-a', '大小：小到大'],
+  ['kind-a', '種類'], ['name-a', '名稱：A 到 Z'], ['name-d', '名稱：Z 到 A']];
+const SORT_KIND = { '照片': 1, '影片': 2, '文件': 3, '音樂': 4 };
+function sorted(pairs) {
+  const [k, dir] = (localStorage.getItem('lb_sort') || 'date-d').split('-');
+  const key = { date: (x) => (x.date + x.time) || String(x.mtime).padStart(12, '0'), name: (x) => x.show.toLowerCase(),
+    size: (x) => x.size, kind: (x) => (SORT_KIND[x.kind] || 9) + '|' + extOf(x.name) }[k];
+  const out = pairs.slice().sort(([a], [b]) => { const A = key(a), B = key(b); return A < B ? -1 : A > B ? 1 : 0; });
+  return dir === 'd' ? out.reverse() : out;
+}
+function renderFiles() {
+  const kinds = ['全部', '照片', '影片', '文件', '其他'];
+  const n = (k) => k === '全部' ? view.length : view.filter((x) => (k === '其他' ? !['照片', '影片', '文件'].includes(x.kind) : x.kind === k)).length;
+  const shown = sorted(view.map((x, i) => [x, i])).filter(([x]) => filter === '全部' || (filter === '其他' ? !['照片', '影片', '文件'].includes(x.kind) : x.kind === filter));
+  let body = '';
+  if (!shown.length) body = '<div class="empty">沒有檔案</div>';
+  else body = layout(shown);
+  const folder = cur.chat ? ROOT + '/' + cur.chat + (cur.month ? '/' + cur.month : '') : '';
+  $('main').innerHTML = (cur.chat ? crumbs() : '') + `<h2 class="ttl">${esc(cur.month ? ym(cur.month) : title)}</h2>
+    <div class="tabs">${kinds.filter((k) => k === '全部' || n(k)).map((k) =>
+      `<button class="chipb ${k === filter ? 'on' : ''}" data-f="${k}">${k} ${n(k)}</button>`).join('')}
+    <label class="sortbtn" title="排序方式">排序 ▾<select id="sortSel" aria-label="排序方式">${SORTS.map(([v, t]) =>
+      `<option value="${v}" ${v === (localStorage.getItem('lb_sort') || 'date-d') ? 'selected' : ''}>${t}</option>`).join('')}</select></label></div>
+    ${body}${foot(folder)}`;
+}
+
+async function openRecent(r) {
+  const dir = r.path.slice(0, r.path.lastIndexOf('/'));
+  try {
+    const list = (await api('/api/list?dir=' + encodeURIComponent(dir))).filter((x) => !x.dir);
+    const x = list.find((y) => y.path === r.path);
+    if (!x) return toast('這個檔案已經不在了（可能改名或刪除）');
+    view = list; showFile(x);
+  } catch (e) { toast(e.message); }
+}
+
+// ---------------- 搜尋
+async function doSearch(q) {
+  q = q.trim(); if (!q) return;
+  cur = { chat: null, month: null }; title = `搜尋 「${q}」`; filter = '全部'; renderChats();
+  $('main').innerHTML = '<div class="loading">搜尋中…</div>';
+  try { view = (await api('/api/search?q=' + encodeURIComponent(q))).filter((x) => !x.dir); renderFiles(); }
+  catch (e) { err(e); }
+}
+$('sform').addEventListener('submit', (e) => { e.preventDefault(); doSearch($('q').value); });
+
+// ---------------- 單一檔案
+function preview(x) {
+  const k = pvKind(x.name), src = fileUrl(x.path);
+  const icon = `<span class="ext" style="background:${EXTC[extOf(x.name)] || '#5f6b65'};font-size:28px;padding:22px 28px">${esc((extOf(x.name) || '檔').toUpperCase())}</span>`;
+  if (k === 'arc') return `<div class="note" id="arcbox"><span class="ext" style="background:#5f3dc4;font-size:24px;padding:18px 24px">封存</span><br><br>
+    這個月份很久沒打開，已經壓縮成一個檔案（無損，可以完整還原）。<br><span id="arcinfo">讀取內容…</span><br><br>
+    ${VIEW_ONLY ? '<span class="kv">要還原請在電腦上操作</span>' : '<button class="btn" id="doRestore">還原成原本的檔案</button>'}</div>`;
+  if (k === 'img') return (x.thumb ? `<img id="pvimg" src="${thumbUrl(x.thumb)}" alt=""><span class="loadtag" id="loadtag">載入原圖…</span>` : `<img id="pvimg" alt="">`);
+  if (k === 'video') return `<video controls playsinline preload="metadata" src="${src}"${x.thumb ? ` poster="${thumbUrl(x.thumb)}"` : ''}></video>`;
+  if (k === 'audio') return `<audio controls src="${src}"></audio>`;
+  if (k === 'pdf' || k === 'doc') return `<div class="pages" id="pages"><div class="note">${icon}<br><br>${k === 'doc'
+    ? (['dwg', 'dxf'].includes(extOf(x.name)) ? '電腦正在把圖面畫成頁面…<br>' : '電腦正在用 Office 轉成頁面…<br>') + '<span class="kv">第一次打開大約要 5–30 秒，之後就很快</span>' : '讀取中…'}</div></div>`;
+  if (k === 'text') return `<iframe src="${src}" title="預覽"></iframe>`;
+  return `<div class="note">${x.thumb ? `<img src="${thumbUrl(x.thumb)}" alt="" style="max-height:40vh">` : icon}<br><br>` +
+    (ON_PC ? '這種檔案瀏覽器沒辦法直接顯示。<br>在電腦上打開會存到電腦裡，所以這裡不提供；請用手機看。'
+           : `瀏覽器沒辦法直接顯示這種檔案。<br><a class="btn" style="text-decoration:none" href="${src}&dl=1" download>下載後用手機的 App 打開</a>`) + '</div>';
+}
+function showFile(x) {
+  const dir = x.path.slice(0, x.path.lastIndexOf('/'));
+  const idx = view.indexOf(x);
+  const nav = (idx > 0 ? '<button class="nav l" id="prev" aria-label="上一個">‹</button>' : '') +
+              (idx >= 0 && idx < view.length - 1 ? '<button class="nav r" id="next" aria-label="下一個">›</button>' : '');
+  $('modal').innerHTML = `<div class="pv">${preview(x)}${nav}<button class="x" id="xbtn" aria-label="關閉">✕</button></div><div class="side">
+    <div class="nm">${esc(x.show)}</div>
+    <div class="kv">聊天室：${esc(chatOf(x.path))}<br>訊息時間：${esc(x.date)} ${esc(x.time)}<br>大小：${size(x.size)}<br>位置：${esc(dir)}
+      ${x.viewed ? `<br>上次看：${esc(x.viewed.replace('T', ' '))}` : ''}</div>
+    <a class="btn line" style="text-align:center;text-decoration:none" href="${WEB + encodeURIComponent(dir)}" target="_blank" rel="noopener">在 TeraBox 開啟資料夾</a>
+    ${ON_PC || pvKind(x.name) === 'arc' ? '' : `<a class="btn" style="text-align:center;text-decoration:none" href="${fileUrl(x.path)}&dl=1" download>下載到這支手機</a>`}
+    <button class="btn line" id="copyPath">複製位置</button>
+    ${pvKind(x.name) === 'arc' ? '' : '<button class="btn line" id="doRename">重新命名</button>'}
+    <button class="btn red" id="doDelete">刪除（進 TeraBox 回收站）</button>
+    <button class="btn line" id="close">關閉</button></div>`;
+  $('shade').classList.add('show');
+  if (pvKind(x.name) === 'img') {
+    const full = new Image();
+    full.onload = () => { const im = $('pvimg'); if (im) { im.src = full.src; const t = $('loadtag'); if (t) t.remove(); } };
+    full.onerror = () => { const t = $('loadtag'); if (t) t.textContent = '原圖讀不到，顯示的是縮圖'; };
+    full.src = fileUrl(x.path);
+  }
+  if (pvKind(x.name) === 'arc') {
+    const poll = async () => {
+      try {
+        const a = await api('/api/archive?path=' + encodeURIComponent(x.path));
+        const box = $('arcinfo'); if (!box) return;
+        if (a.info) box.innerHTML = `${a.info.files.length} 個檔案：${size(a.info.original_bytes)} → ${size(a.info.archive_bytes)}<br>` +
+          `<span style="font-size:12px">${a.info.files.slice(0, 12).map(esc).join('<br>')}${a.info.files.length > 12 ? '<br>…' : ''}</span>`;
+        else box.textContent = a.job ? '' : '（這台電腦沒有這個封存檔的清單，還原時會從檔案裡讀）';
+        if (a.job) {
+          box.innerHTML += `<br><b>${esc(a.job.msg)}</b>`;
+          if ($('doRestore')) $('doRestore').disabled = a.job.state === 'running';
+          if (a.job.state === 'running') setTimeout(poll, 2000);
+          if (a.job.state === 'done') { if ($('doRestore')) $('doRestore').remove(); toast(a.job.msg); }
+        }
+      } catch (e) { toast(e.message); }
+    };
+    poll();
+    if ($('doRestore')) $('doRestore').onclick = async () => {
+      try { await api('/api/restore', { path: x.path }); $('doRestore').disabled = true; toast('開始還原，會花一點時間'); setTimeout(poll, 1500); }
+      catch (e) { toast(e.message); }
+    };
+  }
+  const loadPages = () => {
+    const w = Math.min(2000, Math.round(Math.min(1000, window.innerWidth) * (window.devicePixelRatio || 1)));
+    api('/api/doc?path=' + encodeURIComponent(x.path)).then((d) => {
+      const box = $('pages'); if (!box) return;
+      const q = (n) => `/api/page?t=${encodeURIComponent(TOKEN)}&path=${encodeURIComponent(x.path)}&n=${n}&w=${w}`;
+      box.innerHTML = Array.from({ length: d.pages }, (_, n) =>
+        `<img loading="lazy" src="${q(n)}" alt="第 ${n + 1} 頁"><div class="pgno">${n + 1} / ${d.pages}</div>`).join('');
+    }).catch((e) => { const box = $('pages'); if (box) box.innerHTML = `<div class="note">沒辦法預覽：${esc(e.message)}</div>`; });
+  };
+  if (['pdf', 'doc'].includes(pvKind(x.name))) {
+    const BIG = 8 * 1048576;
+    if (x.size > BIG) api('/api/doc?ready=1&path=' + encodeURIComponent(x.path)).then((d) => {
+      if (d.ready) return loadPages();          // 備份時已經做好預覽：直接看，不用等
+      warnBig();
+    }).catch(warnBig);
+    else loadPages();
+  }
+  function warnBig() {
+    if (!$('pages')) return;
+    {       // TeraBox 免費帳號大檔案只有約 30 KB/s
+      const min = Math.max(1, Math.round(x.size / 30720 / 60));
+      $('pages').innerHTML = `<div class="note">這個檔案有 ${size(x.size)}。<br>TeraBox 免費帳號下載大檔案很慢（約每秒 30 KB），
+        預覽大約要等 ${min} 分鐘。<br><br><button class="btn" id="goBig">仍要預覽</button></div>`;
+      $('goBig').onclick = () => { $('pages').innerHTML = '<div class="note">下載和轉換中，可以先關掉，晚點再開會比較快…</div>'; loadPages(); };
+    }
+  }
+  if ($('prev')) $('prev').onclick = () => showFile(view[idx - 1]);
+  if ($('next')) $('next').onclick = () => showFile(view[idx + 1]);
+  api('/api/viewed', { path: x.path }).then(() => {
+    x.viewed = new Date().toISOString().slice(0, 19);
+    recent = [{ path: x.path, at: x.viewed }].concat(recent.filter((r) => r.path !== x.path));
+  }).catch(() => {});
+  $('close').onclick = closeModal;
+  $('xbtn').onclick = closeModal;
+  $('copyPath').onclick = async () => { try { await navigator.clipboard.writeText(x.path); toast('已複製位置'); } catch (e) { toast(x.path); } };
+  if ($('doRename')) $('doRename').onclick = () => renameBox(x, dir);
+  if ($('doDelete')) $('doDelete').onclick = () => confirmBox(`確定刪除「${x.show}」？<br><span class="kv">會進 TeraBox 的回收站，大約 10 天內可以在 TeraBox 裡還原；它的預覽和看過紀錄會一起刪掉。</span>`, async () => {
+    try { await api('/api/delete', { paths: [x.path] }); view = view.filter((y) => y !== x);
+      closeModal(true); toast('已刪除'); }
+    catch (e) { toast('刪除失敗：' + e.message); }
+  });
+}
+$('shade').addEventListener('click', (e) => { if (e.target.id === 'shade') closeModal(); });
+function confirmBox(html, yes) {
+  $('dlg').innerHTML = `<p>${html}</p><div class="row" style="justify-content:flex-end">
+    <button class="btn line" id="no">取消</button><button class="btn" style="background:var(--red)" id="yes">刪除</button></div>`;
+  $('ask').classList.add('show');
+  $('no').onclick = () => $('ask').classList.remove('show');
+  $('yes').onclick = () => { $('ask').classList.remove('show'); yes(); };
+}
+// 重新命名：只改中間的名字；前面的「日期_時間_」和副檔名保留，排序和預覽才不會亂
+function renameBox(x, dir) {
+  const pre = (x.name.match(/^\d{4}-\d{2}-\d{2}_\d{4}_/) || [''])[0];
+  const rest = x.name.slice(pre.length), dot = rest.lastIndexOf('.');
+  const ext = dot > 0 ? rest.slice(dot) : '', base = dot > 0 ? rest.slice(0, dot) : rest;
+  $('dlg').innerHTML = `<p style="margin:0 0 10px"><b>重新命名</b></p>
+    <div class="row" style="align-items:center;gap:6px;flex-wrap:nowrap"><input id="rnBase" style="flex:1;min-width:0" value="${esc(base)}" autocomplete="off" enterkeyhint="done">
+      ${ext ? `<span class="kv">${esc(ext)}</span>` : ''}</div>
+    <p class="kv" id="rnMsg" style="min-height:1.4em;margin:8px 0"></p>
+    <div class="row" style="justify-content:flex-end"><button class="btn line" id="rnNo">取消</button><button class="btn" id="rnYes">改名</button></div>`;
+  $('ask').classList.add('show');
+  const inp = $('rnBase'); inp.focus(); inp.select();
+  $('rnNo').onclick = () => $('ask').classList.remove('show');
+  const go = async () => {
+    const b = inp.value.replace(/\s+/g, ' ').trim();
+    if (!b) return ($('rnMsg').textContent = '名稱不能空白');
+    if (/[\\/:*?"<>|]/.test(b) || b.startsWith('.')) return ($('rnMsg').textContent = '不能有 / \\ : * ? " < > |，也不能以 . 開頭');
+    const nn = pre + b + ext;
+    if (nn === x.name) return $('ask').classList.remove('show');
+    $('rnYes').disabled = true; $('rnMsg').textContent = '改名中…';
+    try {
+      const r = await api('/api/rename', { path: x.path, newname: nn });
+      x.path = r.path; x.name = nn; x.show = nn.slice(pre.length);
+      $('ask').classList.remove('show'); toast('已改名');
+      showFile(x); filesDirty = true;
+    } catch (e) { $('rnMsg').textContent = '改名失敗：' + e.message; $('rnYes').disabled = false; }
+  };
+  $('rnYes').onclick = go;
+  inp.addEventListener('keydown', (e) => { if (e.key === 'Enter') { e.preventDefault(); go(); } });
+}
+let filesDirty = false;
+// 只是看完關掉：不重畫列表（不然縮圖會重新載入、畫面閃一下）；改名、刪除過才重畫
+function closeModal(changed) {
+  $('shade').classList.remove('show'); $('modal').innerHTML = '';
+  if (changed !== true && !filesDirty) return;
+  filesDirty = false;
+  if (!cur.chat && !title) home(); else renderFiles();
+}
+document.addEventListener('keydown', (e) => {
+  if (e.key === 'Escape') { $('ask').classList.remove('show'); closeModal(); }
+  if ($('shade').classList.contains('show') && e.target.tagName !== 'INPUT') {
+    if (e.key === 'ArrowLeft' && $('prev')) $('prev').click();
+    if (e.key === 'ArrowRight' && $('next')) $('next').click();
+  }
+});
+
+// ---------------- 開始
+async function start(fresh) {
+  $('main').innerHTML = '<div class="loading">連線 TeraBox…</div>';
+  try {
+    const info = await api('/api/info');
+    WEB = info.web;
+    $('quota').innerHTML = `雲端已用 ${size(info.used)} / ${size(info.total)}` + (PHONE ? '　<button type="button" id="lockBtn" style="border:0;background:none;color:inherit;text-decoration:underline;padding:0;font:inherit">上鎖</button>' : '');
+    chats = (await api('/api/list?dir=' + encodeURIComponent(ROOT) + (fresh ? '&fresh=1' : ''))).filter((x) => x.dir)
+      .map((x) => ({ name: x.name, path: x.path }));
+    recent = await api('/api/recent').catch(() => []);
+    pending = await api('/api/pending').catch(() => []);
+    renderChats();
+    const want = new URLSearchParams(location.search).get('open');     // 網址加 ?open=聊天室 直接打開
+    if (want && chats.some((c) => c.name === want) && !location.hash.slice(2)) location.hash = '#/' + encodeURIComponent(want);
+    route();
+  } catch (e) { $('chats').innerHTML = ''; err(e); }
+}
+function applyFont() { const v = localStorage.getItem('lb_fs') || '1'; $('fsSel').value = v; document.body.style.zoom = v; }
+$('fsSel').addEventListener('change', (e) => { localStorage.setItem('lb_fs', e.target.value); applyFont(); });
+document.addEventListener('change', (e) => {
+  if (e.target.id !== 'sortSel') return;
+  localStorage.setItem('lb_sort', e.target.value);
+  renderFiles();
+});
+applyFont();
+
+// ---------------- 手機：配對、Face ID 解鎖、離開就上鎖
+const b64d = (s) => Uint8Array.from(atob(s.replace(/-/g, '+').replace(/_/g, '/') + '='.repeat((4 - s.length % 4) % 4)), (c) => c.charCodeAt(0));
+const b64e = (buf) => btoa(String.fromCharCode(...new Uint8Array(buf))).replace(/\+/g, '-').replace(/\//g, '_').replace(/=+$/, '');
+let savedHash = '', busy = false;
+function lockScreen(html) {
+  let el = $('lock');
+  if (!el) { el = document.createElement('div'); el.id = 'lock'; document.body.appendChild(el); }
+  el.innerHTML = `<div class="lockin"><img src="/icon-192.png" alt="" width="72" height="72"><h1>LINE 備份</h1>${html}</div>`;
+  el.hidden = false;
+  return el;
+}
+function lockNow() {
+  if (!PHONE) return;
+  if (TOKEN) {
+    try { navigator.sendBeacon('/api/lock', new Blob([JSON.stringify({ token: TOKEN })], { type: 'application/json' })); } catch (_) {}
+  }
+  TOKEN = '';
+  document.querySelectorAll('video,audio').forEach((m) => { try { m.pause(); } catch (_) {} });
+  $('ask').classList.remove('show'); $('shade').classList.remove('show');
+  ['modal', 'main', 'chats', 'quota', 'dlg'].forEach((id) => { if ($(id)) $(id).innerHTML = ''; });
+  $('q').value = '';
+  if (location.hash.length > 2) { savedHash = location.hash; history.replaceState(null, '', location.pathname); }
+  unlockScreen();
+}
+function unlockScreen(msg) {
+  lockScreen(`<p class="lockmsg">${msg ? esc(msg) : '這是私人的備份，請用 Face ID、指紋或手機密碼解鎖'}</p><button class="btn lockgo" id="unlockBtn">解鎖</button>`);
+  $('unlockBtn').onclick = unlock;
+}
+// 這台裝置自己的鑰匙：只存在這個瀏覽器（iCloud 不會同步），同 Apple ID 的 iPhone、iPad 才分得開
+const DEV_KEY = 'lbk-device';
+function myDevice() { try { const d = JSON.parse(localStorage.getItem(DEV_KEY) || 'null'); return d && d.k && d.cred ? d : null; } catch (_) { return null; } }
+function pairScreen(msg) {
+  lockScreen(`<p class="lockmsg">${esc(msg || '這台裝置還沒配對。')}<br>在電腦點兩下「設定.bat」→「手機」→「加一支手機」，用這台的相機掃 QR Code；
+    或是把電腦上顯示的<b>配對碼</b>輸入在下面。</p>
+    <input id="pairCode" class="pairin" placeholder="配對碼，例如 ABCDE-FGHJK" autocomplete="off" autocapitalize="characters" spellcheck="false">
+    <button class="btn lockgo" id="pairBtn">配對這台裝置</button>`);
+  $('pairBtn').onclick = () => { const v = $('pairCode').value.trim(); if (v) pairPhone(v); };
+}
+async function unlock() {
+  if (busy) return;
+  const dev = myDevice();
+  if (!dev) return pairScreen();
+  busy = true;
+  try {
+    const o = await api('/api/unlock/start', {});
+    const c = await navigator.credentials.get({ publicKey: { challenge: b64d(o.challenge), rpId: o.rp, userVerification: 'required', timeout: 60000,
+      allowCredentials: [{ type: 'public-key', id: b64d(dev.cred) }] } });
+    const r = await api('/api/unlock/finish', { ticket: o.ticket, cred: b64e(c.rawId), client: b64e(c.response.clientDataJSON),
+      ad: b64e(c.response.authenticatorData), sig: b64e(c.response.signature), dev: dev.k });
+    TOKEN = r.token;
+    $('lock').hidden = true; $('lock').innerHTML = '';
+    if (savedHash) { history.replaceState(null, '', '/' + savedHash); savedHash = ''; }
+    start();
+  } catch (e) {
+    if (e.message === 'NOT_PAIRED') { localStorage.removeItem(DEV_KEY); busy = false; return pairScreen('這台裝置的配對已經取消，或還沒配對過。'); }
+    unlockScreen(e.name === 'NotAllowedError' ? '沒有解鎖。Face ID、指紋都不行時，可以改用裝置密碼。' : e.message);
+  } finally { busy = false; }
+}
+async function pairPhone(code) {
+  if (busy) return; busy = true;
+  try {
+    const o = await api('/api/pair/start', { code });
+    const c = await navigator.credentials.create({ publicKey: {
+      challenge: b64d(o.challenge), rp: { id: o.rp, name: 'LINE 備份' },
+      user: { id: b64d(o.user), name: 'LINE 備份', displayName: 'LINE 備份' },
+      pubKeyCredParams: [{ type: 'public-key', alg: -7 }, { type: 'public-key', alg: -257 }],
+      authenticatorSelection: { authenticatorAttachment: 'platform', residentKey: 'required', requireResidentKey: true, userVerification: 'required' },
+      attestation: 'none', timeout: 120000 } });
+    const ua = navigator.userAgent;
+    const name = /iPhone/.test(ua) ? 'iPhone' : (/iPad/.test(ua) || (/Macintosh/.test(ua) && navigator.maxTouchPoints > 1)) ? 'iPad'
+      : /Android/.test(ua) ? (/Mobile/.test(ua) ? 'Android 手機' : 'Android 平板') : '其他裝置';
+    const k = b64e(crypto.getRandomValues(new Uint8Array(32)));
+    await api('/api/pair/finish', { ticket: o.ticket, client: b64e(c.response.clientDataJSON), att: b64e(c.response.attestationObject), name, dev: k });
+    localStorage.setItem(DEV_KEY, JSON.stringify({ k, cred: b64e(c.rawId) }));
+    history.replaceState(null, '', '/');
+    lockScreen(`<p class="lockmsg">配對好了。之後每次打開都要用 Face ID、指紋或手機密碼解鎖，離開就會自動上鎖。<br>可以用 Safari 的「分享 → 加入主畫面」把它放到主畫面。</p><button class="btn lockgo" id="unlockBtn">解鎖</button>`);
+    $('unlockBtn').onclick = unlock;
+  } catch (e) {
+    busy = false;
+    pairScreen(e.name === 'NotAllowedError' ? '取消了，或這台裝置沒有設定螢幕鎖。請先在設定裡打開密碼、指紋或 Face ID，再試一次。' : e.message);
+    if (code && code.length > 4 && $('pairCode')) $('pairCode').value = code;
+  } finally { busy = false; }
+}
+if (PHONE) {
+  document.addEventListener('visibilitychange', () => { if (document.hidden) lockNow(); });
+  window.addEventListener('pagehide', lockNow);
+  window.addEventListener('pageshow', (e) => { if (e.persisted) lockNow(); });
+  document.addEventListener('click', (e) => { if (e.target.id === 'lockBtn') lockNow(); });
+  const code = (location.hash.match(/^#c=([A-Za-z0-9-]{10,})$/) || [])[1];
+  if (location.pathname === '/pair' && code) {
+    history.replaceState(null, '', '/pair');
+    lockScreen('<p class="lockmsg">要讓這台裝置可以看你的 LINE 備份嗎？按下面的按鈕，再用 Face ID、指紋或裝置密碼確認。</p><button class="btn lockgo" id="pairBtn">配對這台裝置</button>');
+    $('pairBtn').onclick = () => pairPhone(code);
+  } else {
+    if (location.pathname !== '/') history.replaceState(null, '', '/');
+    if (location.hash.length > 2) { savedHash = location.hash; history.replaceState(null, '', '/'); }
+    unlockScreen();
+  }
+} else {
+  start();
+}
+</script>
+</body>
+</html>

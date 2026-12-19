@@ -1,0 +1,22 @@
+# 只上傳列在這裡的東西（白名單）；你的設定、金鑰、紀錄、備份資料一律不上傳
+/*
+!/設定.bat
+!/README.md
+!/LICENSE
+!/.gitignore
+!/.gitattributes
+!/程式/
+/程式/*
+!/程式/*.py
+!/程式/*.html
+!/程式/requirements.txt
+!/程式/app_icons/
+!/程式/themes/
+!/程式/tools/
+/程式/tools/oda/
+/程式/config.json
+/程式/make_release.py
+/程式/make_previews.py
+/程式/發佈前檢查.py
+__pycache__/
+*.url

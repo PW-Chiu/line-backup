@@ -1,0 +1,9 @@
+pywinauto
+pywin32
+psutil
+requests
+cryptography
+pillow
+numpy
+pymupdf
+ezdxf

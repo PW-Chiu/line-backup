@@ -24,6 +24,7 @@ import traceback
 import cloud
 import config
 import notifier
+import screen_off
 from guard import G, Aborted, is_locked, logon_ui_running
 from line_core import (Logger, find_main_window, open_main_window, is_logged_in, Chat, ChatList, State,
                        safe_name, close_menus, find_save_dialog, cancel_dialog, normalize_title,
@@ -84,6 +85,12 @@ class Runner:
     def preflight(self):
         if is_locked() or logon_ui_running():
             raise Aborted("螢幕鎖定中，這次跳過")
+        try:                                     # 動到滑鼠鍵盤之前先看螢幕是不是黑的，做完再關回去
+            self.was_dark = screen_off.is_dark()
+        except Exception:
+            self.was_dark = None
+        if self.was_dark:
+            self.log("開始前螢幕是黑的（" + ("關閉" if self.was_dark == "off" else "全黑畫面") + "），做完會再關掉")
         win, self.opened_line = open_main_window(log=self.log)
         if not win:
             self.not_logged_in = True
@@ -347,6 +354,21 @@ class Runner:
             return self._run()
         finally:
             self.put_back()
+            self.dark_again()
+
+    def dark_again(self):
+        """開始前螢幕是黑的，LINE 操作做完就關回去；你動了滑鼠中止的話就不關（你人在電腦前）"""
+        if not getattr(self, "was_dark", None) or getattr(self, "user_aborted", False) or getattr(self, "darkened", False):
+            return
+        if self.cfg.get("restore_dark", True) is False:
+            return
+        self.darkened = True
+        try:
+            time.sleep(1)
+            screen_off.turn_off()
+            self.log("已把螢幕關回去")
+        except Exception as ex:
+            self.log("關螢幕失敗：", ex)
 
     def _run(self):
         a = self.args
@@ -379,6 +401,7 @@ class Runner:
                 self.backup_chat(normalize_title(name), kinds, exts)
             self.state.save()
             self.put_back()
+            self.dark_again()                    # 改名、上傳不碰畫面，先把螢幕關回去
             if not a.dry_run and not a.no_rename:
                 self.rename_photos()
             self.finish(note=self.upload())
@@ -388,6 +411,9 @@ class Runner:
             G.enabled = False
             close_menus()
             self.state.save()
+            self.user_aborted = "滑鼠" in str(ex) or "F12" in str(ex)
+            self.put_back()
+            self.dark_again()
             up = ""
             try:
                 up = self.upload()           # 上傳不碰 LINE 畫面，中止後照樣把已存的傳上去

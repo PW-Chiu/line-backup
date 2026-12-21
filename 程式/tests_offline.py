@@ -75,5 +75,34 @@ class T(unittest.TestCase):
         self.assertEqual(namer.clean("發票 全聯。\n其他"), "發票_全聯")
 
 
+class AlbumTests(unittest.TestCase):
+    """相簿：勾選狀態辨識、沒存完整的要能再補"""
+
+    def test_green_circle(self):
+        import numpy as np
+        from line_core import green_circle
+        dark = np.full((19, 19, 3), 25)                 # 很暗的照片上，未勾選的半透明圈也很暗
+        dark[8:10, 4:15] = 110
+        green = np.zeros((19, 19, 3), int)
+        green[...] = (0, 185, 0)
+        green[8:10, 4:15] = 255
+        self.assertFalse(green_circle(dark))
+        self.assertTrue(green_circle(green))
+
+    def test_partial_album_is_retried(self):
+        import os
+        import tempfile
+        from line_core import State
+        s = State(os.path.join(tempfile.gettempdir(), "no_such_state.json"))
+        s.add("k", "a.jpg")
+        self.assertTrue(s.has("k"))
+        s.d["done"]["k"].update(partial=True, path="", cloud=["/x/a.jpg"], md5={"/x/a.jpg": "m1"})
+        self.assertFalse(s.has("k"))
+        self.assertEqual(s.uploaded_md5("k"), {"m1"})
+        s.add("k", "b.jpg")
+        self.assertTrue(s.has("k"))
+        self.assertEqual(s.d["done"]["k"]["cloud"], ["/x/a.jpg"])
+
+
 if __name__ == "__main__":
     unittest.main(verbosity=1)

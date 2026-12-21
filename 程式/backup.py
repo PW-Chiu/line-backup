@@ -246,16 +246,31 @@ class Runner:
             except Exception:
                 self.log("  錯誤:\n" + traceback.format_exc())
                 paths, reason = [], "程式錯誤"
-            if paths:
+            fresh = self.drop_uploaded(key, paths)
+            if paths and not fresh and not reason:         # 補存相簿，但全部都早就上傳過了
+                self.state.d["done"][key].pop("partial", None)
+                self.state.d["failed"].pop(key, None)
+            elif fresh:
+                paths = fresh
                 for i, path in enumerate(paths):
                     self.log("  已存:", os.path.relpath(path, out_root))
                     self.saved.append((key, path, prefix))
                 self.state.add(key, paths[0])
                 if len(paths) > 1:
-                    self.state.d["done"][key]["more"] = paths[1:]
+                    self.state.d["done"][key].setdefault("more", []).extend(paths[1:])
                 if chat.line_srcs:
                     self.state.d["done"][key]["src"] = list(dict.fromkeys(chat.line_srcs))
                 res["new"] += len(paths)
+                if reason:                                 # 相簿少了幾張：記下來，下次再補
+                    self.log("  沒存完整:", reason)
+                    tries = self.state.d.setdefault("partial_tries", {})
+                    tries[key] = tries.get(key, 0) + 1
+                    self.state.d["done"][key]["partial"] = True
+                    self.state.fail(key, reason)
+                    self.state.d["failed"][key]["count"] = tries[key]
+                    res["fail"] += 1
+                    if not self.state.gave_up(key, max_att):
+                        retry_dates.append(date)
             elif any(w in " ".join(dismiss_alerts(self.log)) for w in EXPIRED_TEXT):
                 close_menus()
                 self.log("  LINE 說這個檔案已過期，下載不到，略過")
@@ -274,6 +289,18 @@ class Runner:
             cs["last_date"] = min(retry_dates) if retry_dates else newest
             cs["last_run"] = datetime.datetime.now().isoformat(timespec="seconds")
             self.state.save()
+
+    def drop_uploaded(self, key, paths):
+        """補存相簿時，上次已經上傳過的那幾張不要再傳一次"""
+        have = self.state.uploaded_md5(key)
+        out = []
+        for p in paths:
+            if have and cloud.md5_file(p) in have:
+                os.remove(p)
+                self.log("  上次已經上傳過，不重複:", os.path.basename(p))
+            else:
+                out.append(p)
+        return out
 
     def mark_expired(self, key, res):
         """已過期的不算失敗、也不再重試"""

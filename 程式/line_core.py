@@ -836,29 +836,89 @@ class Chat:
                 pass
         return tiles
 
-    def select_album_rest(self, it, chosen):
-        """多選模式下，把相簿裡其他圖片也勾起來（勾選圈在每張圖右上角）"""
-        # 進入多選模式時畫面會捲動，所以不用之前的座標，直接看每張圖右上角是不是「灰色未勾選圈」
-        tiles = []
-        for _ in range(4):
-            G.sleep(0.4)
-            tiles = self.album_tiles(it)
-            if len(tiles) >= 2:
+    def selected_count(self):
+        """下方「另存新檔(N)」的 N，也就是 LINE 認定目前勾了幾張"""
+        bar = self.select_bar()
+        return int(re.search(r"\((\d+)\)", bar[0].element_info.name).group(1)) if bar else 0
+
+    def _toggle(self, cx, cy, before):
+        """點一下勾選圈，等數字變化；回傳新的張數"""
+        G.move(cx - 4, cy)
+        G.sleep(0.15)
+        G.click(cx, cy)
+        now = before
+        for _ in range(6):
+            G.sleep(0.25)
+            now = self.selected_count()
+            if now != before:
                 break
-        if len(tiles) < 2:
-            self.log("  相簿：多選模式下沒找到其他圖片")
-            return 0
-        n = 0
-        for x0, y0, x1, y1 in tiles:
-            cx, cy = x1 - 21, y0 + 22
-            if not looks_like_check_circle(cx, cy):
-                continue
-            G.move(cx - 4, cy)
-            G.sleep(0.15)
-            G.click(cx, cy)
-            G.sleep(0.4)
-            n += 1
-        return n
+        return now
+
+    def select_album_rest(self, it, expected):
+        """多選模式下，把相簿裡其他圖片也勾起來。回傳 (勾到幾張, 是否確定全部勾到)。
+        以前靠「灰色未勾選圈」找，但圈是半透明的，照片右上角很暗或很亮時會認不出來而漏掉；
+        現在只認「綠色已勾選」，其他一律點，再用下方「另存新檔(N)」的數字核對。"""
+        G.sleep(0.6)
+        seen = 0
+        ok = True
+
+        def visible_pass(it):
+            nonlocal seen, ok
+            lr = self.lrect()
+            bar = self.select_bar()
+            limit = min(lr.bottom, bar[0].rectangle().top if bar else lr.bottom) - 12
+            clipped = it.rectangle().top < lr.top + 60
+            tiles = []
+            for _ in range(4):
+                tiles = self.album_tiles(it)
+                if len(tiles) >= 2:
+                    break
+                G.sleep(0.4)
+            seen = max(seen, len(tiles))
+            for x0, y0, x1, y1 in tiles:
+                if clipped and y0 <= lr.top + 61:
+                    continue                      # 上緣被切掉，看不到勾選圈；往上捲過就處理過了
+                cx, cy = x1 - 21, y0 + 22
+                if cy > limit or looks_selected(cx, cy):
+                    continue
+                n = self.selected_count()
+                now = self._toggle(cx, cy, n)
+                if now < n:                       # 其實原本就勾著，再點一次勾回來
+                    now = self._toggle(cx, cy, now)
+                    ok = ok and now >= n
+                elif now == n:
+                    ok = False
+
+        def refresh(it):
+            try:
+                return self.find_wrapper(*self.album_ref) or it
+            except Aborted:
+                raise
+            except Exception:
+                return it
+
+        def bottom():
+            bar = self.select_bar()
+            return min(self.lrect().bottom, bar[0].rectangle().top if bar else 99999)
+
+        # 進入多選模式時畫面會捲動；張數多的相簿可能比畫面高，所以從最上面一路勾到最下面
+        for _ in range(15):
+            if it.rectangle().top >= self.lrect().top + 60:
+                break
+            self._scroll(1)
+            it = refresh(it)
+        visible_pass(it)
+        for _ in range(15):
+            if it.rectangle().bottom <= bottom():
+                break
+            before = it.rectangle().top
+            self._scroll(-1)
+            it = refresh(it)
+            visible_pass(it)
+            if it.rectangle().top == before:
+                break
+        n = self.selected_count()
+        return n, ok and n >= max(expected, seen)
 
     def exit_select_mode(self):
         bar = self.select_bar()
@@ -1018,14 +1078,12 @@ class Chat:
                 if bar:
                     close_menus()
                     if self.album_item is not None:
-                        it, x = self.album_item
-                        n = self.select_album_rest(it, x)
+                        self.album_picked, self.album_all = self.select_album_rest(*self.album_item)
                         G.sleep(0.4)
                         if close_viewers():
                             self.log("  不小心打開看圖視窗，已關閉")
                         bar = self.select_bar() or bar
-                        if n:
-                            self.log(f"  相簿：另外勾選了 {n} 張")
+                        self.log(f"  相簿：勾選了 {self.album_picked} 張" + ("" if self.album_all else "（可能不完整）"))
                     self.log("  進入多選模式，按下方「%s」" % bar[0].element_info.name)
                     click_center(bar[0])
                     bar_clicked = True
@@ -1060,6 +1118,7 @@ class Chat:
         keyboard.send_keys("{ENTER}")
         path = self._wait_saved(path)
         if path:
+            self.saved_count = 1
             dup = same_file_in(target_dir, path, existing)
             if dup:
                 os.remove(path)
@@ -1161,6 +1220,7 @@ class Chat:
             stable = stable + 1 if g2 == got else 0
             got = g2
         finals = []
+        self.saved_count = len(got)
         for f in got:
             src = os.path.join(target_dir, f)
             wait_stable(src)
@@ -1378,19 +1438,26 @@ class Chat:
         return dst
 
     def save_album(self, it, tiles, fname, target_dir, prefix):
-        """相簿：一張一張右鍵。已下載過的用「開啟資料夾」複製；遇到可以另存的，就進多選模式把其餘的一起勾起來存"""
-        self.log(f"  相簿，共 {len(tiles)} 張")
-        got = []
+        """相簿：一張一張右鍵。已下載過的用「開啟資料夾」複製；遇到可以另存的，就進多選模式把全部一起勾起來存。
+        回傳 (檔案, 原因)；沒有全部存到時，就算有檔案也會有原因"""
+        total = len(tiles)
+        self.log(f"  相簿，共 {total} 張")
+        r, lr = it.rectangle(), self.lrect()
+        whole = r.top >= lr.top + 50 and r.bottom <= lr.bottom + 10
+        got, good = [], 0
         for (x0, y0, x1, y1) in tiles:
             pt = ((x0 + x1) // 2, (y0 + y1) // 2)
             names, btn, opener = self.open_menu(it, points=[pt])
             if btn is not None:
-                self.album_item = (it, self.menu_xy)
+                self.album_item = (it, total)
+                self.album_picked, self.album_all, self.saved_count = 0, False, 0
                 path = self.save_via_dialog(lambda: click_center(btn), target_dir, prefix)
                 self.album_item = None
-                if path:
-                    got += [path] + self.extra
-                    return got, ""
+                if path or self.saved_count:
+                    got += ([path] if path else []) + self.extra
+                    if self.album_all and self.saved_count >= self.album_picked:
+                        return got, ""
+                    return got, f"相簿沒有全部存到（勾到 {self.album_picked} 張，存了 {self.saved_count} 張）"
                 continue
             if opener is not None:
                 src = self.locate_downloaded(opener)
@@ -1399,13 +1466,17 @@ class Chat:
                 else:
                     close_menus()
                     p = self.save_via_viewer(pt[0], pt[1], target_dir, prefix)
-                if p and p not in got:
-                    got.append(p)
+                if p:
+                    good += 1
+                    if p not in got:
+                        got.append(p)
                 continue
             close_menus()
         if close_viewers():
             self.log("  不小心打開看圖視窗，已關閉")
-        return got, ("" if got else "相簿存檔失敗")
+        if good >= total and whole:
+            return got, ""
+        return got, (f"相簿沒有全部存到（{good}/{total}）" if got else "相簿存檔失敗")
 
     def save_item(self, seq, t, kind, fname, date, target_dir, prefix, download_dir, debug_dir=None):
         """回傳 (存好的路徑列表，失敗是空列表, 失敗原因)"""
@@ -1419,6 +1490,7 @@ class Chat:
             it = self.reveal(seq, t, it)
             tiles = self.album_tiles(it)
             if len(tiles) >= 2:
+                self.album_ref = (seq, t)
                 return self.save_album(it, tiles, fname, target_dir, prefix)
         names, btn, opener = self.open_menu(it)
         if btn is None and opener is not None:
@@ -1514,21 +1586,18 @@ def line_owns_point(x, y):
     return pid.value in line_pids()
 
 
-def looks_like_check_circle(cx, cy):
-    """多選模式下未勾選的圈：灰色、不帶顏色，中間有白色勾"""
+def looks_selected(cx, cy):
+    """多選模式下這張是不是已經勾選（LINE 的綠色圓圈加白色勾）"""
     import numpy as np
     a = np.asarray(ImageGrab.grab(bbox=(cx - 9, cy - 9, cx + 10, cy + 10), all_screens=True).convert("RGB")).astype(int)
-    return circle_score(a)
+    return green_circle(a)
 
 
-def circle_score(a):
-    import numpy as np
-    sat = a.max(axis=2) - a.min(axis=2)
-    lum = a.mean(axis=2)
-    base = np.median(lum[sat < 25]) if (sat < 25).any() else 0
-    disc = (sat < 25) & (np.abs(lum - base) <= 10)
-    tick = (sat < 25) & (lum > base + 25) & (lum < base + 80)
-    return 120 <= base <= 185 and disc.mean() > 0.6 and 0.02 < tick.mean() < 0.3
+def green_circle(a):
+    r, g, b = a[..., 0], a[..., 1], a[..., 2]
+    green = (g > 140) & (r < 90) & (b < 110)
+    white = (r > 200) & (g > 200) & (b > 200)
+    return green.mean() > 0.45 and white.mean() > 0.04
 
 
 def file_hash(path):
@@ -1675,10 +1744,17 @@ class State:
         return f"{chat}|{date}|{name}"
 
     def has(self, k):
-        return k in self.d["done"]
+        e = self.d["done"].get(k)
+        return e is not None and not e.get("partial")      # 相簿只存到一部分的，下次要再試
 
     def add(self, k, path):
-        self.d["done"][k] = {"path": path, "at": datetime.datetime.now().isoformat(timespec="seconds")}
+        old = self.d["done"].get(k) or {}
+        e = self.d["done"][k] = {"path": path, "at": datetime.datetime.now().isoformat(timespec="seconds")}
+        if old.get("partial"):                             # 補存相簿：上次已存、已上傳的紀錄要留著
+            for f in ("cloud", "md5"):
+                if old.get(f):
+                    e[f] = old[f]
+            e["more"] = [x for x in [old.get("path")] + list(old.get("more") or []) if x and x != path]
         self.d["failed"].pop(k, None)
 
     def set_path(self, k, path):
@@ -1692,6 +1768,9 @@ class State:
         if e.get("path") == old:
             e["path"] = new
         e["more"] = [new if x == old else x for x in e.get("more") or []]
+
+    def uploaded_md5(self, k):
+        return set(((self.d["done"].get(k) or {}).get("md5") or {}).values())
 
     def fail(self, k, reason):
         f = self.d["failed"].setdefault(k, {"count": 0})
